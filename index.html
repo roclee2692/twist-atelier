@@ -1,0 +1,2158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TWIST ATELIER · 3D 魔尺实验室</title>
+<meta name="description" content="基于 Three.js 的 3D 魔尺（Rubik's Snake）变形模拟器：真实关节运动学、碰撞检测、预设造型与自由创作。">
+<style>
+:root {
+  --bg: #f3eee5;
+  --bg-2: #ece5d8;
+  --panel: rgba(255, 253, 249, 0.86);
+  --panel-solid: #fffdf9;
+  --ink: #1d2230;
+  --ink-2: #3a4050;
+  --muted: #7a7d86;
+  --faint: #a7a59f;
+  --line: rgba(29, 34, 48, 0.09);
+  --line-2: rgba(29, 34, 48, 0.16);
+  --blue: #2563eb;
+  --blue-2: #e7eefe;
+  --blue-ink: #1d4fc4;
+  --orange: #ff7a1a;
+  --orange-2: #fff0e4;
+  --orange-ink: #c4560a;
+  --teal: #0f9d8a;
+  --teal-2: #e3f5f1;
+  --red: #e5484d;
+  --red-2: #fdecec;
+  --green: #12a150;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 30px -12px rgba(60, 45, 20, 0.18), 0 2px 6px -2px rgba(60, 45, 20, 0.08);
+  --font: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", sans-serif;
+  --mono: "SF Mono", "JetBrains Mono", "Menlo", "Consolas", monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1200px 700px at 50% 40%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%),
+    linear-gradient(rgba(29,34,48,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29,34,48,.035) 1px, transparent 1px);
+  background-size: auto, 22px 22px, 22px 22px;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+#app {
+  height: 100vh; height: 100dvh;
+  display: grid;
+  grid-template-columns: 292px minmax(0, 1fr) 316px;
+  grid-template-rows: 60px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; gap: 14px;
+  padding: 0 10px 0 14px;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand svg { flex: none; }
+.brand-title { font-weight: 800; letter-spacing: .14em; font-size: 15px; white-space: nowrap; }
+.brand-sub { color: var(--muted); font-size: 13px; white-space: nowrap; letter-spacing: .02em; }
+.brand-sub b { color: var(--ink-2); font-weight: 600; }
+.top-chips { display: flex; gap: 6px; margin-left: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 10px; border-radius: 999px;
+  background: var(--bg-2); color: var(--ink-2); font-size: 12px; white-space: nowrap;
+  border: 1px solid transparent;
+}
+.chip.blue { background: var(--blue-2); color: var(--blue-ink); }
+.chip.orange { background: var(--orange-2); color: var(--orange-ink); }
+.chip.ok { background: #e6f6ec; color: #0c7a3b; }
+.chip.teal { background: var(--teal-2); color: #0b7366; }
+.chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.spacer { flex: 1; }
+.top-actions { display: flex; gap: 6px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 34px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid var(--line-2);
+  background: var(--panel-solid);
+  color: var(--ink);
+  font-weight: 500; white-space: nowrap;
+  transition: background .15s, border-color .15s, transform .08s, box-shadow .15s, color .15s;
+}
+.btn:hover { background: #fff; border-color: rgba(29,34,48,.24); box-shadow: 0 2px 8px -4px rgba(0,0,0,.18); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; transform: none; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.primary:hover { background: #1f56d6; }
+.btn.accent { background: var(--orange); border-color: var(--orange); color: #fff; }
+.btn.accent:hover { background: #f06c0e; }
+.btn.ghost { background: transparent; border-color: transparent; }
+.btn.ghost:hover { background: rgba(29,34,48,.05); box-shadow: none; }
+.btn.icon { width: 34px; padding: 0; }
+.btn.sm { height: 28px; padding: 0 9px; font-size: 12px; border-radius: 8px; }
+.btn.sm.icon { width: 28px; padding: 0; }
+.btn.on { background: var(--blue-2); border-color: rgba(37,99,235,.35); color: var(--blue-ink); }
+
+/* ---------- 侧栏与卡片 ---------- */
+.side {
+  min-height: 0; overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; gap: 12px;
+  scrollbar-width: thin; scrollbar-color: rgba(29,34,48,.18) transparent;
+  padding-bottom: 2px;
+}
+.side.left { grid-column: 1; grid-row: 2 / 4; }
+.side.right { grid-column: 3; grid-row: 2 / 4; }
+.card {
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px;
+}
+.card-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.card-h h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+.card-h .en { font-size: 10.5px; color: var(--faint); letter-spacing: .14em; text-transform: uppercase; }
+.card-h .right { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--bg-2); border-radius: 12px; }
+.seg button {
+  height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.seg button b { font-size: 15px; font-weight: 700; }
+.seg button span { font-size: 10px; color: var(--muted); }
+.seg button:hover { background: rgba(255,255,255,.6); }
+.seg button.active { background: #fff; color: var(--blue-ink); box-shadow: 0 2px 6px -2px rgba(0,0,0,.18); }
+.seg button.active span { color: var(--blue); }
+
+.pfilter { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 9px; }
+.pfilter button {
+  height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line); background: #fbf8f2;
+  color: var(--ink-2); font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px; transition: background .15s, color .15s, border-color .15s;
+}
+.pfilter button i { font-style: normal; font-size: 10px; color: var(--faint); }
+.pfilter button:hover { border-color: rgba(37,99,235,.4); }
+.pfilter button.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.pfilter button.active i { color: rgba(255,255,255,.75); }
+.pfilter .only { margin-left: auto; }
+.pfilter .only.active { background: #e6f6ec; border-color: #9fd9b4; color: #0c7a3b; }
+.pfilter .only.active i { color: #0c7a3b; }
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.presets .empty { grid-column: 1 / -1; }
+.preset {
+  position: relative; text-align: left; padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 12px; background: #fbf8f2;
+  transition: border-color .15s, box-shadow .15s, transform .12s;
+}
+.preset:hover { border-color: rgba(37,99,235,.4); box-shadow: 0 6px 16px -10px rgba(37,99,235,.55); transform: translateY(-1px); }
+.preset.current { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(37,99,235,.18); }
+.preset .thumb {
+  display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+  background:
+    linear-gradient(rgba(29,34,48,.045) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(90deg, rgba(29,34,48,.045) 1px, transparent 1px) 0 0 / 12px 12px,
+    #f6f1e8;
+}
+.preset .meta { padding: 7px 8px 8px; }
+.preset .name { font-weight: 700; font-size: 12.5px; display: flex; align-items: center; gap: 4px; }
+.preset .en { font-size: 10px; color: var(--faint); letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preset .specs { display: flex; gap: 3px; margin-top: 5px; flex-wrap: wrap; }
+.preset .specs i {
+  font-style: normal; font-size: 10px; line-height: 16px; padding: 0 5px; border-radius: 5px;
+  background: var(--bg-2); color: var(--muted);
+}
+.preset .specs i.ok { background: var(--blue-2); color: var(--blue-ink); }
+.preset .specs i.cur { background: var(--blue); color: #fff; }
+.preset .flag {
+  position: absolute; top: 6px; right: 6px; font-size: 10px; padding: 1px 6px; border-radius: 6px;
+  background: rgba(255,255,255,.88); color: var(--muted); border: 1px solid var(--line);
+}
+.preset .flag.ok { color: #0c7a3b; }
+.preset.unavailable .thumb { filter: grayscale(.4) opacity(.8); }
+
+.schemes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.scheme {
+  border: 1px solid var(--line); border-radius: 10px; background: #fbf8f2; padding: 7px 4px 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-2);
+  transition: border-color .15s, box-shadow .15s;
+}
+.scheme .sw { display: flex; width: 34px; height: 14px; border-radius: 7px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.08) inset; }
+.scheme .sw span { flex: 1; }
+.scheme.active { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(37,99,235,.15); color: var(--blue-ink); font-weight: 600; }
+
+.saved-list { display: flex; flex-direction: column; gap: 6px; }
+.saved {
+  display: flex; align-items: center; gap: 8px; padding: 7px 7px 7px 10px; border-radius: 10px;
+  background: #fbf8f2; border: 1px solid var(--line);
+}
+.saved .info { flex: 1; min-width: 0; }
+.saved .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saved .sub { font-size: 11px; color: var(--muted); }
+.empty { color: var(--muted); font-size: 12px; padding: 8px 2px; }
+
+/* ---------- 舞台 ---------- */
+.stage {
+  grid-column: 2; grid-row: 2;
+  position: relative; min-height: 0; min-width: 0;
+  border-radius: 20px; overflow: hidden;
+  border: 1px solid var(--line);
+  background-color: #f7f2ea;
+  background-image:
+    radial-gradient(900px 520px at 50% 42%, rgba(255,255,255,.95), rgba(255,255,255,0) 72%),
+    linear-gradient(rgba(29,34,48,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29,34,48,.05) 1px, transparent 1px),
+    linear-gradient(rgba(29,34,48,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29,34,48,.035) 1px, transparent 1px);
+  background-size: auto, 96px 96px, 96px 96px, 16px 16px, 16px 16px;
+  background-position: center;
+  box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 20px 50px -30px rgba(60,45,20,.35);
+  touch-action: none;
+}
+.stage canvas { display: block; width: 100%; height: 100%; outline: none; }
+.stage-hud { position: absolute; left: 14px; top: 12px; right: 14px; display: flex; gap: 8px; pointer-events: none; align-items: flex-start; }
+.hud-pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 11px; border-radius: 999px;
+  background: rgba(255,253,249,.78); border: 1px solid var(--line); backdrop-filter: blur(8px);
+  font-size: 11.5px; color: var(--ink-2); white-space: nowrap;
+}
+.hud-pill kbd { font-family: var(--font); font-size: 10.5px; padding: 0 5px; border-radius: 4px; background: var(--bg-2); color: var(--ink-2); }
+.hud-right { margin-left: auto; display: flex; gap: 6px; }
+.joint-tag {
+  position: absolute; left: 0; top: 0; pointer-events: none; transform: translate(-50%, -130%);
+  padding: 4px 9px; border-radius: 8px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  background: var(--ink); color: #fff; box-shadow: 0 6px 16px -6px rgba(0,0,0,.4);
+  display: none; letter-spacing: .02em;
+}
+.joint-tag::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: var(--ink); transform: translateX(-50%) rotate(45deg); border-radius: 1px; }
+.joint-tag span { color: #ffb37a; margin-left: 6px; font-weight: 600; }
+.joint-tag.shake { animation: shake .42s; background: var(--red); }
+.joint-tag.shake::after { background: var(--red); }
+@keyframes shake { 0%,100% { margin-left: 0 } 20% { margin-left: -6px } 40% { margin-left: 6px } 60% { margin-left: -4px } 80% { margin-left: 4px } }
+.toasts { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; width: max-content; max-width: calc(100% - 32px); }
+.toast {
+  padding: 8px 14px; border-radius: 10px; background: rgba(29,34,48,.92); color: #fff; font-size: 12.5px;
+  box-shadow: 0 10px 24px -10px rgba(0,0,0,.45); display: flex; align-items: center; gap: 8px;
+  animation: toastIn .22s ease-out; max-width: 100%;
+}
+.toast.warn { background: #b4232a; }
+.toast.ok { background: #0f7a3e; }
+.toast.out { opacity: 0; transform: translateY(6px); transition: all .25s; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.loading {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  color: var(--muted); font-size: 13px; background: rgba(247,242,234,.6); z-index: 3; text-align: center; padding: 20px;
+}
+.loading .spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(37,99,235,.18); border-top-color: var(--blue); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading.err .spin { display: none; }
+.loading.err { color: var(--red); }
+
+/* ---------- 底部操作栏 ---------- */
+.dock {
+  grid-column: 2; grid-row: 3;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  padding: 9px 12px;
+  background: var(--panel); backdrop-filter: blur(14px);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.dock .grp { display: flex; align-items: center; gap: 4px; }
+.dock .sep { width: 1px; height: 24px; background: var(--line-2); }
+.dock .lbl { font-size: 10.5px; color: var(--faint); letter-spacing: .1em; margin-right: 2px; writing-mode: horizontal-tb; }
+.jsel { min-width: 58px; text-align: center; font-weight: 700; font-family: var(--mono); font-size: 13px; color: var(--blue-ink); }
+.pb { display: flex; align-items: center; gap: 6px; min-width: 210px; }
+.pb-track { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--bg-2); overflow: hidden; min-width: 70px; }
+.pb-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--blue), var(--orange)); border-radius: 3px; transition: width .18s; }
+.pb-text { font-size: 11px; color: var(--muted); min-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+select.sm { height: 28px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel-solid); padding: 0 6px; font-size: 12px; }
+
+/* ---------- 右栏：关节 ---------- */
+.joint-head { display: flex; align-items: center; gap: 12px; }
+.joint-badge {
+  width: 58px; height: 58px; border-radius: 14px; flex: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: linear-gradient(145deg, #2f6ff0, #1d4fc4); color: #fff; box-shadow: 0 8px 18px -10px rgba(37,99,235,.9);
+}
+.joint-badge small { font-size: 9.5px; opacity: .8; letter-spacing: .12em; }
+.joint-badge b { font-size: 20px; font-family: var(--mono); line-height: 1.05; }
+.joint-badge.none { background: var(--bg-2); color: var(--faint); box-shadow: none; }
+.joint-angle { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.joint-angle small { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 4px; letter-spacing: 0; }
+.joint-sub { color: var(--muted); font-size: 12px; }
+.rot-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 12px; }
+.rot-row .btn { height: 38px; }
+.set-row { display: grid; grid-template-columns: auto 1fr 1fr 1fr 1fr; gap: 4px; margin-top: 8px; align-items: center; }
+.set-row .lbl { font-size: 11px; color: var(--muted); margin-right: 4px; }
+.set-row .btn.cur { background: var(--ink); color: #fff; border-color: var(--ink); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-2); font-size: 12px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.angles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.ang {
+  height: 40px; border-radius: 8px; border: 1px solid var(--line); background: #fbf8f2; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+  transition: border-color .12s, background .12s, transform .1s;
+}
+.ang:hover { border-color: rgba(37,99,235,.45); }
+.ang .ix { font-size: 9.5px; color: var(--faint); font-family: var(--mono); }
+.ang .v { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ang.a1 { background: var(--blue-2); } .ang.a1 .v { color: var(--blue-ink); }
+.ang.a2 { background: var(--orange-2); } .ang.a2 .v { color: var(--orange-ink); }
+.ang.a3 { background: var(--teal-2); } .ang.a3 .v { color: #0b7366; }
+.ang.sel { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+.ang.flash { animation: angFlash .5s; }
+@keyframes angFlash { 0% { transform: scale(1.12); } 100% { transform: none; } }
+.legend { display: flex; gap: 10px; margin-top: 8px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+
+textarea.arr {
+  width: 100%; height: 84px; resize: vertical; border-radius: 10px; border: 1px solid var(--line-2);
+  background: #fbf8f2; padding: 8px 10px; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; color: var(--ink-2);
+}
+textarea.arr:focus { outline: none; border-color: var(--blue); background: #fff; }
+.row { display: flex; gap: 6px; margin-top: 8px; }
+.row .btn { flex: 1; }
+.note { font-size: 11px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+.note.err { color: var(--red); }
+.note.ok { color: #0c7a3b; }
+
+/* ---------- 对话框 ---------- */
+dialog {
+  border: 1px solid var(--line); border-radius: 18px; padding: 0; background: var(--panel-solid); color: var(--ink);
+  box-shadow: 0 30px 80px -30px rgba(40,30,10,.45); width: min(460px, calc(100vw - 32px));
+}
+dialog::backdrop { background: rgba(40, 34, 24, .28); backdrop-filter: blur(3px); }
+.dlg { padding: 20px; }
+.dlg h3 { margin: 0 0 4px; font-size: 16px; }
+.dlg p { margin: 0 0 14px; color: var(--muted); font-size: 12.5px; }
+.dlg input[type=text] { width: 100%; height: 38px; border-radius: 10px; border: 1px solid var(--line-2); padding: 0 12px; background: #fbf8f2; }
+.dlg input[type=text]:focus { outline: none; border-color: var(--blue); background: #fff; }
+.dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.help-grid { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 12.5px; }
+.help-grid kbd { font-family: var(--font); font-size: 11.5px; padding: 1px 6px; border-radius: 5px; background: var(--bg-2); border: 1px solid var(--line); white-space: nowrap; }
+.help-grid dt { color: var(--ink-2); text-align: right; }
+.help-grid dd { margin: 0; color: var(--muted); }
+.help-sec { font-weight: 700; margin: 14px 0 8px; font-size: 12.5px; }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1240px) {
+  #app { grid-template-columns: 252px minmax(0, 1fr) 280px; }
+  .brand-sub { display: none; }
+  .angles { grid-template-columns: repeat(5, 1fr); }
+}
+@media (max-width: 920px) {
+  body { overflow: auto; }
+  #app { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 62vh auto auto auto; padding: 10px; gap: 10px; }
+  .topbar { grid-column: 1; flex-wrap: wrap; padding: 10px 12px; height: auto; gap: 8px; }
+  .top-chips { margin-left: 0; }
+  .stage { grid-column: 1; grid-row: 2; }
+  .dock { grid-column: 1; grid-row: 3; }
+  .side.left { grid-column: 1; grid-row: 4; overflow: visible; }
+  .side.right { grid-column: 1; grid-row: 5; overflow: visible; }
+  .presets { grid-template-columns: repeat(3, 1fr); }
+  .hud-pill.tips { display: none; }
+  .pb { min-width: 160px; }
+}
+@media (max-width: 520px) {
+  .presets { grid-template-columns: 1fr 1fr; }
+  .top-actions .btn .t { display: none; }
+  .top-actions .btn { width: 34px; padding: 0; }
+  .dock .lbl { display: none; }
+  .dock .sep { display: none; }
+  .angles { grid-template-columns: repeat(6, 1fr); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+        <rect width="34" height="34" rx="10" fill="#1d2230"/>
+        <path d="M6 23 L12 11 L18 23 Z" fill="#2f6ff0"/>
+        <path d="M12 11 L18 23 L24 11 Z" fill="#ff7a1a"/>
+        <path d="M18 23 L24 11 L30 23 Z" fill="#2f6ff0" opacity=".9"/>
+      </svg>
+      <div class="brand-title">TWIST ATELIER</div>
+      <div class="brand-sub">· <b>3D 魔尺实验室</b></div>
+    </div>
+    <div class="top-chips">
+      <span class="chip blue" id="chipSpec"><span class="dot"></span><span>24 节 · 23 关节</span></span>
+      <span class="chip ok" id="chipValid"><span class="dot"></span><span>姿态合法</span></span>
+      <span class="chip teal" id="chipClosed" hidden>闭环</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="top-actions">
+      <button class="btn ghost" id="btnHelp" title="操作说明"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg><span class="t">操作说明</span></button>
+      <button class="btn" id="btnImport" title="导入 JSON"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span class="t">导入</span></button>
+      <button class="btn" id="btnExport" title="导出 JSON"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span class="t">导出</span></button>
+      <button class="btn primary" id="btnSave" title="保存当前造型"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg><span class="t">保存造型</span></button>
+    </div>
+  </header>
+
+  <aside class="side left">
+    <section class="card">
+      <div class="card-h"><h2>规格</h2><span class="en">Segments</span></div>
+      <div class="seg" id="specSeg"></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>预设造型库</h2><span class="en">Presets</span><span class="right" id="presetCount"></span></div>
+      <div class="pfilter" id="presetFilter"></div>
+      <div class="presets" id="presetGrid"></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>配色</h2><span class="en">Palette</span></div>
+      <div class="schemes" id="schemeRow"></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>我的造型</h2><span class="en">Saved</span><span class="right" id="savedCount"></span></div>
+      <div class="saved-list" id="savedList"></div>
+    </section>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="stage-hud">
+      <span class="hud-pill tips">左键拖拽 旋转视角 · 滚轮 缩放 · 右键 平移 · 点击接缝 选中关节 · <kbd>Q</kbd>/<kbd>E</kbd> 转动</span>
+      <div class="hud-right"><span class="hud-pill" id="hudSize">—</span></div>
+    </div>
+    <div class="joint-tag" id="jointTag"></div>
+    <div class="toasts" id="toasts"></div>
+    <div class="loading" id="loading"><div class="spin"></div><div id="loadingText">正在加载 3D 引擎…</div></div>
+  </main>
+
+  <footer class="dock" id="dock">
+    <div class="grp" title="切换关节（← / →）">
+      <span class="lbl">关节</span>
+      <button class="btn sm icon" id="btnPrevJ" aria-label="上一个关节"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <span class="jsel" id="jselText">—</span>
+      <button class="btn sm icon" id="btnNextJ" aria-label="下一个关节"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <span class="lbl">旋转</span>
+      <button class="btn sm" id="dockNeg" title="反向 −90°（Q / ↓）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/></svg>−90°</button>
+      <button class="btn sm" id="dockPos" title="正向 +90°（E / ↑）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg>+90°</button>
+      <button class="btn sm" id="dock180" title="翻转 180°（W）">180°</button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp pb">
+      <span class="lbl">动画</span>
+      <button class="btn sm icon" id="pbPlay" title="播放 / 暂停 / 恢复（P）" aria-label="播放"></button>
+      <button class="btn sm icon" id="pbReset" title="复位到动画开始前" aria-label="复位"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14M19 6l-9 6 9 6z"/></svg></button>
+      <div class="pb-track"><div class="pb-fill" id="pbFill"></div></div>
+      <span class="pb-text" id="pbText">无进行中的动画</span>
+      <select class="sm" id="pbSpeed" title="播放速度">
+        <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+      </select>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button class="btn sm icon" id="btnUndo" title="撤销（⌘/Ctrl + Z）" aria-label="撤销"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="btn sm icon" id="btnRedo" title="重做（⌘/Ctrl + Shift + Z）" aria-label="重做"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button class="btn sm" id="btnReset" title="恢复为初始直线（动画过渡）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h18"/><path d="M7 8l-4 4 4 4"/></svg>重置</button>
+      <button class="btn sm on" id="btnAutoCenter" title="每次变形后自动把魔尺移回画面中心"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>居中</button>
+      <button class="btn sm" id="btnView" title="视角复原（V）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>视角</button>
+    </div>
+  </footer>
+
+  <aside class="side right">
+    <section class="card">
+      <div class="card-h"><h2>选中关节</h2><span class="en">Joint</span></div>
+      <div class="joint-head">
+        <div class="joint-badge none" id="jBadge"><small>JOINT</small><b>—</b></div>
+        <div>
+          <div class="joint-angle" id="jAngle">—</div>
+          <div class="joint-sub" id="jSub">点击魔尺上的接缝，或在下方角度表中选择</div>
+        </div>
+      </div>
+      <div class="rot-row">
+        <button class="btn" id="jNeg" disabled>↺ −90°</button>
+        <button class="btn" id="j180" disabled>180°</button>
+        <button class="btn primary" id="jPos" disabled>↻ +90°</button>
+      </div>
+      <div class="set-row" id="jSetRow">
+        <span class="lbl">设为</span>
+      </div>
+      <dl class="kv" id="jInfo">
+        <dt>连接节段</dt><dd id="kvPair">—</dd>
+        <dt>带动节段</dt><dd id="kvMove">—</dd>
+        <dt>旋转轴（世界）</dt><dd id="kvAxis">—</dd>
+        <dt>关节中心</dt><dd id="kvPos">—</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>关节角度</h2><span class="en">Angles</span><span class="right" id="angSummary"></span></div>
+      <div class="angles" id="angGrid"></div>
+      <div class="legend"><span><i style="background:#ece5d8"></i>0°</span><span><i style="background:#c9d8fb"></i>+90°</span><span><i style="background:#ffd7b8"></i>180°</span><span><i style="background:#bfe8df"></i>−90°</span></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>角度数组</h2><span class="en">Array</span></div>
+      <textarea class="arr" id="arrText" spellcheck="false" aria-label="关节角度数组"></textarea>
+      <div class="row">
+        <button class="btn sm" id="arrCopy">复制</button>
+        <button class="btn sm" id="arrPaste">粘贴</button>
+        <button class="btn sm accent" id="arrBuild">重建</button>
+      </div>
+      <div class="note" id="arrNote">单位：度；仅接受 90° 的整数倍，长度 = 节数 − 1。</div>
+    </section>
+  </aside>
+</div>
+
+<dialog id="dlgSave">
+  <form class="dlg" method="dialog" id="formSave">
+    <h3>保存当前造型</h3>
+    <p>保存在本机浏览器中（localStorage），可随时从左侧「我的造型」重新载入。</p>
+    <input type="text" id="saveName" maxlength="40" placeholder="造型名称" autocomplete="off">
+    <div class="acts">
+      <button class="btn" value="cancel" type="submit" formnovalidate>取消</button>
+      <button class="btn primary" value="ok" type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgHelp">
+  <div class="dlg">
+    <h3>操作说明</h3>
+    <p>魔尺由一串直角三棱柱楔块组成，相邻两节以正方形面相连，可绕该面法线以 90° 为单位转动。转动某个关节时，其后的整段作为刚体一起转动。</p>
+    <div class="help-sec">视角</div>
+    <dl class="help-grid">
+      <dt>左键拖拽 / 单指</dt><dd>旋转视角</dd>
+      <dt>滚轮 / 双指捏合</dt><dd>缩放</dd>
+      <dt>右键拖拽 / 双指拖动</dt><dd>平移</dd>
+      <dt><kbd>V</kbd></dt><dd>视角复原</dd>
+      <dt><kbd>F</kbd></dt><dd>把魔尺移回画面中心</dd>
+    </dl>
+    <div class="help-sec">关节</div>
+    <dl class="help-grid">
+      <dt>点击接缝附近</dt><dd>选中离点击位置最近的关节；橙色箭头表示正向</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>切换上一个 / 下一个关节</dd>
+      <dt><kbd>E</kbd> / <kbd>↑</kbd></dt><dd>正向 +90°</dd>
+      <dt><kbd>Q</kbd> / <kbd>↓</kbd></dt><dd>反向 −90°</dd>
+      <dt><kbd>W</kbd></dt><dd>翻转 180°</dd>
+      <dt><kbd>Esc</kbd></dt><dd>取消选中</dd>
+    </dl>
+    <div class="help-sec">编辑</div>
+    <dl class="help-grid">
+      <dt><kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd></dt><dd>撤销</dd>
+      <dt><kbd>⌘/Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></dt><dd>重做</dd>
+      <dt><kbd>P</kbd></dt><dd>预设动画 播放 / 暂停 / 恢复</dd>
+    </dl>
+    <p style="margin-top:14px">每一步转动前都会校验：目标姿态不得穿模，转动途中不得与其他节段严重交叉。被阻止的转动会以红色标出相撞的节段。</p>
+    <p>爱心、动物、物品等经典造型的公式来自 <a href="http://thomas-wolter.de/index_en.html" target="_blank" rel="noopener">Thomas Wolter 的魔尺图库</a>（含 Albie Fiore 官方手册中的造型），已换算为本程序的关节角度，并由程序重新求解了每一步都不穿模的折叠顺序。</p>
+    <div class="acts"><button class="btn primary" id="helpClose">知道了</button></div>
+  </div>
+</dialog>
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+<!-- 魔尺运动学 / 碰撞 / 路径规划核心（纯 JS，可脱离浏览器单测） -->
+<script>
+// ===CORE START===
+// 魔尺运动学与碰撞核心（无 DOM / 无 Three.js 依赖，可在 Node 中单测）
+// 楔块局部坐标：直角等腰三棱柱 { x>=0, y>=0, x+y<=1, 0<=z<=1 }，即单位立方体沿对角面切开的一半。
+// 入面 y=0 连接上一节，出面 x=0 连接下一节；关节轴 = 出面法线，过出面中心 (0, .5, .5)。
+// 状态：长度 n-1 的整数数组，每项 0..3，表示该关节转过 k×90°。
+const SnakeCore = (() => {
+  const SPECS = [12, 24, 36, 48];
+
+  // 仿射变换 {R: 3x3 行主序, t: 平移}
+  const ID = () => ({ R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] });
+  function compose(A, B) {
+    const a = A.R, b = B.R, R = new Array(9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++)
+      R[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+    const t = [0, 0, 0];
+    for (let i = 0; i < 3; i++)
+      t[i] = a[i * 3] * B.t[0] + a[i * 3 + 1] * B.t[1] + a[i * 3 + 2] * B.t[2] + A.t[i];
+    return { R, t };
+  }
+  function apply(W, p) {
+    const R = W.R;
+    return [
+      R[0] * p[0] + R[1] * p[1] + R[2] * p[2] + W.t[0],
+      R[3] * p[0] + R[4] * p[1] + R[5] * p[2] + W.t[1],
+      R[6] * p[0] + R[7] * p[1] + R[8] * p[2] + W.t[2],
+    ];
+  }
+  function applyDir(W, d) {
+    const R = W.R;
+    return [R[0] * d[0] + R[1] * d[1] + R[2] * d[2], R[3] * d[0] + R[4] * d[1] + R[5] * d[2], R[6] * d[0] + R[7] * d[1] + R[8] * d[2]];
+  }
+
+  // 连接变换：下一节的入面贴在本节出面上，0° 时构成交替排列的直条（▲▼▲▼）
+  // B(x,y,z) = (-y, 1-x, 1-z)
+  const LINK = { R: [0, -1, 0, -1, 0, 0, 0, 0, -1], t: [0, 1, 1] };
+
+  // 绕局部 x 轴、过 (0,.5,.5) 旋转 theta（弧度）。90° 整数倍时结果为精确整数。
+  const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1];
+  function jointRot(theta, exactStep) {
+    let c, s;
+    if (exactStep !== undefined) { const k = ((exactStep % 4) + 4) % 4; c = COS[k]; s = SIN[k]; }
+    else { c = Math.cos(theta); s = Math.sin(theta); }
+    // p' = R(p - c0) + c0, c0 = (0,.5,.5)
+    return { R: [1, 0, 0, 0, c, -s, 0, s, c], t: [0, 0.5 - c * 0.5 + s * 0.5, 0.5 - s * 0.5 - c * 0.5] };
+  }
+  const STEP_LINKS = [0, 1, 2, 3].map(k => compose(jointRot(0, k), LINK));
+
+  // 精确正向运动学：整数步 → 每节整数变换（不存在累计漂移）
+  function fk(n, steps) {
+    const out = new Array(n);
+    out[0] = ID();
+    for (let i = 1; i < n; i++) out[i] = compose(out[i - 1], STEP_LINKS[norm(steps[i - 1])]);
+    return out;
+  }
+  // 浮点正向运动学：动画用；override = {joint, theta}（弧度）
+  function fkFloat(n, steps, override) {
+    const out = new Array(n);
+    out[0] = ID();
+    for (let i = 1; i < n; i++) {
+      const j = i - 1;
+      const L = (override && override.joint === j) ? compose(jointRot(override.theta), LINK) : STEP_LINKS[norm(steps[j])];
+      out[i] = compose(out[i - 1], L);
+    }
+    return out;
+  }
+  const norm = k => ((Math.round(k) % 4) + 4) % 4;
+
+  // ---- 离散精确碰撞：每节恰好占据某个单位立方体的一半 ----
+  // 由“所在立方体中心”和“直角棱中点”唯一确定（坐标 ×2 后为整数）
+  function cellOf(W) {
+    const c = apply(W, [0.5, 0.5, 0.5]), e = apply(W, [0, 0, 0.5]);
+    return { c: c.map(v => Math.round(v * 2)), e: e.map(v => Math.round(v * 2)) };
+  }
+  // 返回所有非法重叠对；同一立方体中只有两个互补半块（直角棱关于中心对称）可以共存
+  function collisions(n, steps, transforms) {
+    const W = transforms || fk(n, steps);
+    const map = new Map(), pairs = [];
+    for (let i = 0; i < n; i++) {
+      const { c, e } = cellOf(W[i]);
+      const key = c.join(',');
+      const list = map.get(key);
+      if (!list) { map.set(key, [{ i, c, e }]); continue; }
+      for (const o of list) {
+        const comp = o.e[0] + e[0] === 2 * c[0] && o.e[1] + e[1] === 2 * c[1] && o.e[2] + e[2] === 2 * c[2];
+        if (!comp || list.length >= 2) pairs.push([o.i, i]);
+      }
+      list.push({ i, c, e });
+    }
+    return pairs;
+  }
+  const isValid = (n, steps) => collisions(n, steps).length === 0;
+
+  // ---- 连续扫掠检查：旋转过程中采样，用 SAT 检测三棱柱实体穿插 ----
+  const LV = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]];
+  const S2 = Math.SQRT1_2;
+  const LN = [[1, 0, 0], [0, 1, 0], [S2, S2, 0], [0, 0, 1]];      // 面法线
+  const LE = [[1, 0, 0], [0, 1, 0], [S2, -S2, 0], [0, 0, 1]];     // 棱方向
+  function solid(W) {
+    const v = LV.map(p => apply(W, p));
+    const cx = (v[0][0] + v[1][0] + v[2][0] + v[3][0] + v[4][0] + v[5][0]) / 6;
+    const cy = (v[0][1] + v[1][1] + v[2][1] + v[3][1] + v[4][1] + v[5][1]) / 6;
+    const cz = (v[0][2] + v[1][2] + v[2][2] + v[3][2] + v[4][2] + v[5][2]) / 6;
+    return { v, c: [cx, cy, cz], n: LN.map(d => applyDir(W, d)), e: LE.map(d => applyDir(W, d)) };
+  }
+  function proj(v, a) {
+    let lo = Infinity, hi = -Infinity;
+    for (const p of v) { const d = p[0] * a[0] + p[1] * a[1] + p[2] * a[2]; if (d < lo) lo = d; if (d > hi) hi = d; }
+    return [lo, hi];
+  }
+  // 穿透深度大于 eps 才算碰撞（面贴面、棱接触不算）
+  function overlaps(A, B, eps) {
+    const dx = A.c[0] - B.c[0], dy = A.c[1] - B.c[1], dz = A.c[2] - B.c[2];
+    if (dx * dx + dy * dy + dz * dz > 3.3) return false; // 外接球半径约 0.9
+    const axes = A.n.concat(B.n);
+    for (const a of A.e) for (const b of B.e) {
+      const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0];
+      const l = Math.hypot(x, y, z);
+      if (l > 1e-6) axes.push([x / l, y / l, z / l]);
+    }
+    for (const ax of axes) {
+      const [a0, a1] = proj(A.v, ax), [b0, b1] = proj(B.v, ax);
+      if (Math.min(a1, b1) - Math.max(a0, b0) < eps) return false;
+    }
+    return true;
+  }
+  // 擦边容差：方形面绕自身中心转动时，棱角最多伸出 (√2−1)/2 ≈ 0.207。
+  // 实物楔块棱角倒圆且关节有间隙，这类擦边可以转过去（官方手册的雪人、十字等都依赖它）；
+  // 真正切入对方的转动在途中穿透会超过 0.45，仍会被拦下。
+  const GRAZE = 0.21;
+  // 关节 j 从当前步数转 delta 步（±1 或 ±2）。返回 {ok, pair}
+  function sweepCheck(n, steps, j, delta, opts) {
+    const eps = (opts && opts.eps) || GRAZE;
+    const base = norm(steps[j]) * Math.PI / 2;
+    const total = Math.abs(delta) * 90, sign = Math.sign(delta);
+    const W = fk(n, steps);
+    const stat = [];
+    for (let i = 0; i <= j; i++) stat.push(solid(W[i]));
+    // 采样步长按转动部分的最大半径自适应：最远一节每步移动不超过约 0.3，长尾巴也不会“一步穿过”别的节
+    const ax = applyDir(W[j], [1, 0, 0]), o = apply(W[j], [0, 0.5, 0.5]);
+    let rMax = 1;
+    for (let m = j + 1; m < n; m++) {
+      const c = apply(W[m], [1 / 3, 1 / 3, 0.5]), d = [c[0] - o[0], c[1] - o[1], c[2] - o[2]];
+      const t = d[0] * ax[0] + d[1] * ax[1] + d[2] * ax[2];
+      rMax = Math.max(rMax, Math.hypot(d[0] - t * ax[0], d[1] - t * ax[1], d[2] - t * ax[2]) + 0.8);
+    }
+    const stepDeg = (opts && opts.stepDeg) || Math.max(1.5, Math.min(15, 0.3 / rMax * 180 / Math.PI));
+    for (let deg = stepDeg; deg < total; deg += stepDeg) {
+      const Wf = fkFloat(n, steps, { joint: j, theta: base + sign * deg * Math.PI / 180 });
+      for (let m = j + 1; m < n; m++) {
+        const M = solid(Wf[m]);
+        for (let s = 0; s <= j; s++) {
+          if (m === j + 1 && s === j) continue; // 正常连接的相邻节
+          if (overlaps(M, stat[s], eps)) return { ok: false, pair: [s, m], deg: sign * deg };
+        }
+      }
+    }
+    return { ok: true };
+  }
+  // 单关节旋转的完整校验：最终离散状态 + 过程扫掠
+  function checkMove(n, steps, j, delta) {
+    const next = steps.slice(); next[j] = norm(next[j] + delta);
+    const pairs = collisions(n, next);
+    if (pairs.length) return { ok: false, reason: 'final', pairs, next };
+    const sw = sweepCheck(n, steps, j, delta);
+    if (!sw.ok) return { ok: false, reason: 'sweep', pairs: [sw.pair], next };
+    return { ok: true, next };
+  }
+
+  // ---- 过渡路径规划：把 from 变成 to，每步一个关节 ±90°，每步都合法 ----
+  // 带回溯的深度优先：只走“朝目标靠近”的 ±90° 步，每条边都做最终态 + 扫掠校验
+  function dfs(n, from, to, order, maxNodes) {
+    const cur = from.slice(), path = [], seen = new Set();
+    let nodes = 0;
+    const edgeOK = new Map();
+    function moves() {
+      const out = [];
+      for (const j of order) {
+        const d = (to[j] - cur[j] + 4) % 4;
+        if (d === 1) out.push([j, 1]); else if (d === 3) out.push([j, -1]); else if (d === 2) out.push([j, 1], [j, -1]);
+      }
+      return out;
+    }
+    function rec() {
+      if (++nodes > maxNodes) return false;
+      const ms = moves();
+      if (!ms.length) return true;
+      for (const [j, dir] of ms) {
+        const prev = cur[j];
+        cur[j] = norm(prev + dir);
+        const key = cur.join('');
+        if (seen.has(key) || collisions(n, cur).length) { cur[j] = prev; continue; }
+        seen.add(key);
+        cur[j] = prev;
+        const ek = key + '|' + j;
+        let ok = edgeOK.get(ek);
+        if (ok === undefined) { ok = sweepCheck(n, cur, j, dir).ok; edgeOK.set(ek, ok); }
+        if (!ok) continue;
+        cur[j] = norm(prev + dir); path.push({ joint: j, dir });
+        if (rec()) return true;
+        path.pop(); cur[j] = prev;
+        if (nodes > maxNodes) return false;
+      }
+      return false;
+    }
+    return rec() ? path : null;
+  }
+  function plan(n, from, to, opts) {
+    const budget = (opts && opts.budget) || 4000;
+    const viaZero = !(opts && opts.viaZero === false);
+    const idx = [...Array(n - 1).keys()];
+    const tail = idx.slice().reverse(), head = idx;
+    // 由外向内 / 由内向外交替，常能避开“先折叠后被锁死”的局面
+    const mid = idx.slice().sort((a, b) => Math.abs(a - (n - 2) / 2) - Math.abs(b - (n - 2) / 2));
+    const zero = new Array(n - 1).fill(0);
+    const orders = [tail, head, mid, mid.slice().reverse()];
+    for (const o of orders) { const p = dfs(n, from, to, o, budget); if (p) return p; }
+    if (viaZero && from.some(v => v) && to.some(v => v)) {
+      for (const o1 of orders) {
+        const a = dfs(n, from, zero, o1, budget); if (!a) continue;
+        for (const o2 of orders) { const b = dfs(n, zero, to, o2, budget); if (b) return a.concat(b); }
+        break;
+      }
+    }
+    return null;
+  }
+
+  // 加权 A*：允许“先绕开再回来”的非单调步，用于离线为紧凑造型求折叠序列
+  function planAStar(n, from, to, opts) {
+    const w = (opts && opts.weight) || 3, maxExp = (opts && opts.maxExp) || 200000;
+    const cd = (a, b) => { const d = (b - a + 4) % 4; return d === 3 ? 1 : d; };
+    const h = s => { let t = 0; for (let i = 0; i < n - 1; i++) t += cd(s[i], to[i]); return t; };
+    const heap = [], push = x => { heap.push(x); let i = heap.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (heap[q].f <= heap[i].f) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let m = i; const L = 2 * i + 1, R = L + 1; if (L < heap.length && heap[L].f < heap[m].f) m = L; if (R < heap.length && heap[R].f < heap[m].f) m = R; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    const best = new Map([[from.join(''), 0]]);
+    push({ s: from.slice(), g: 0, par: null, mv: null, f: w * h(from) });
+    let exp = 0;
+    while (heap.length && exp < maxExp) {
+      const node = pop(); exp++;
+      if (node.mv && !sweepCheck(n, node.par.s, node.mv.joint, node.mv.dir).ok) continue;
+      if (h(node.s) === 0) { const path = []; for (let x = node; x.mv; x = x.par) path.push(x.mv); return path.reverse(); }
+      for (let j = 0; j < n - 1; j++) for (const dir of [1, -1]) {
+        const s = node.s.slice(); s[j] = norm(s[j] + dir);
+        const k = s.join(''), g = node.g + 1, b = best.get(k);
+        if (b !== undefined && b <= g) continue;
+        if (collisions(n, s).length) continue;
+        best.set(k, g);
+        push({ s, g, par: node, mv: { joint: j, dir }, f: g + w * h(s) });
+      }
+    }
+    return null;
+  }
+  // 逐步重放一条路径并校验每一步；返回终态或 null
+  function verifyPath(n, from, path) {
+    let cur = from.slice();
+    for (const m of path) { const r = checkMove(n, cur, m.joint, m.dir); if (!r.ok) return null; cur = r.next; }
+    return cur;
+  }
+  const reversePath = path => path.slice().reverse().map(m => ({ joint: m.joint, dir: -m.dir }));
+
+  // 首尾是否闭合成环（假想第 n 节与第 0 节完全重合）
+  function isClosed(n, steps) {
+    const W = fk(n, steps);
+    for (let k = 0; k < 4; k++) {
+      const V = compose(W[n - 1], STEP_LINKS[k]);
+      if (V.R.every((v, i) => v === (i % 4 === 0 ? 1 : 0)) && V.t.every(v => v === 0)) return true;
+    }
+    return false;
+  }
+
+  // ---- 角度数组 <-> 步数 ----
+  const stepToDeg = k => [0, 90, 180, -90][norm(k)];
+  function degToStep(d) {
+    if (typeof d !== 'number' || !isFinite(d)) return null;
+    const r = d / 90;
+    if (Math.abs(r - Math.round(r)) > 1e-6) return null;
+    return norm(r);
+  }
+  function parseAngles(input, expectN) {
+    // 接受：数字数组 / 对象 {segments, angles} / 文本（逗号或空白分隔）
+    let obj = input, n = expectN;
+    if (typeof input === 'string') {
+      const s = input.trim();
+      if (!s) return { error: '内容为空' };
+      try { obj = JSON.parse(s); }
+      catch { obj = s.replace(/[\[\]]/g, ' ').split(/[\s,;，、]+/).filter(Boolean).map(Number); }
+    }
+    let arr = obj;
+    if (obj && !Array.isArray(obj) && typeof obj === 'object') {
+      arr = obj.angles;
+      if (obj.segments !== undefined) n = obj.segments;
+    }
+    if (!Array.isArray(arr)) return { error: '缺少角度数组 angles' };
+    if (n === undefined) n = arr.length + 1;
+    if (!SPECS.includes(n)) return { error: `规格 ${n} 节不受支持（仅 12/24/36/48）` };
+    if (arr.length !== n - 1) return { error: `${n} 节魔尺需要 ${n - 1} 个关节角，实际 ${arr.length} 个` };
+    const steps = [];
+    for (let i = 0; i < arr.length; i++) {
+      const k = degToStep(arr[i]);
+      if (k === null) return { error: `第 ${i + 1} 个关节角 “${arr[i]}” 不是 90° 的整数倍` };
+      steps.push(k);
+    }
+    const pairs = collisions(n, steps);
+    if (pairs.length) return { error: `该姿态存在穿模：第 ${pairs[0][0] + 1} 节与第 ${pairs[0][1] + 1} 节重叠`, pairs };
+    return { n, steps, name: obj && obj.name };
+  }
+
+  return { SPECS, ID, compose, apply, applyDir, LINK, jointRot, fk, fkFloat, norm, collisions, isValid,
+    sweepCheck, checkMove, plan, planAStar, verifyPath, reversePath, isClosed, stepToDeg, degToStep, parseAngles, cellOf };
+})();
+// ===CORE END===
+window.SnakeCore = SnakeCore;
+</script>
+
+<!-- 预设造型：全部由关节角度数据构成；data 段由 tools/build-presets.cjs 离线求解并逐步校验后写入 -->
+<script>
+// ===PRESET META START===
+const PRESET_META = [
+  // 通用造型：同一角度规律适用于多种规格（每种规格都单独求解并校验）
+  { id: 'line',    name: '直线',     en: 'Straight',       cat: 'geo', pattern: '0',        specs: [12, 24, 36, 48], desc: '出厂初始态，所有关节 0°' },
+  { id: 'zigzag',  name: '锯齿阶梯', en: 'Zigzag Steps',   cat: 'geo', pattern: '02',       specs: [12, 24, 36, 48], desc: '每隔一个关节翻转 180°，形成连续小台阶' },
+  { id: 'stair',   name: '大台阶',   en: 'Big Steps',      cat: 'geo', pattern: '0200',     specs: [12, 24, 36, 48], desc: '周期 4 的 180° 折线，台阶更宽' },
+  { id: 'squarew', name: '方波',     en: 'Square Wave',    cat: 'geo', pattern: '2020',     specs: [12, 24, 36, 48], desc: '180° 与 0° 交替，形成方形起伏' },
+  { id: 'wave',    name: '波浪',     en: 'Wave',           cat: 'geo', pattern: '0110',     specs: [12, 24, 36, 48], desc: '两次 +90° 一组的立体折线' },
+  { id: 'helix',   name: '螺旋',     en: 'Helix',          cat: 'geo', pattern: '1',        specs: [12, 24, 36, 48], desc: '所有关节 +90°，绕一条轴螺旋前进' },
+  // 定长造型：只在对应规格下成立
+  { id: 'hexloop', name: '六棱环',   en: 'Hex Loop',       cat: 'geo', pattern: '3100',     specs: [12], desc: '12 节首尾相接的六棱柱状闭环', view: { q: [0.62, 0.6788, 0.34, -0.198], el: 18 } },
+  { id: 'arch',    name: '拱门',     en: 'Arch',           cat: 'geo', pattern: '130310',   specs: [12], desc: '12 节闭环，形如拱门', view: { q: [0.5889, 0.5889, 0.3914, 0.3914], el: 18 } },
+  { id: 'column',  name: '扭柱',     en: 'Twisted Column', cat: 'geo', pattern: '3231',     specs: [12, 24], desc: '紧凑的方截面扭转立柱' },
+  { id: 'ball',    name: '球体',     en: 'Ball',           cat: 'geo', pattern: '11331311313311331311313', specs: [24], desc: '出厂包装时的经典球形（官方手册公式）', src: 'Ball', view: { q: [0, 0.9813, 0, 0.1927], el: 16 } },
+  { id: 'pinwheel',name: '风车',     en: 'Pinwheel',       cat: 'geo', pattern: '21302310', specs: [24], desc: '24 节闭环，四向伸出的风车叶', view: { q: [-0.5536, 0.0803, -0.44, 0.7025], el: 18 } },
+  { id: 'octagon', name: '八角环',   en: 'Octagon Ring',   cat: 'geo', pattern: '33001100', specs: [24], desc: '24 节对称闭环，俯视为八边形', view: { q: [0.5784, 0.2396, 0.7204, 0.2984], el: 18 } },
+  { id: 'bolt',    name: '闪电',     en: 'Lightning',      cat: 'geo', pattern: '200000',   specs: [24], desc: '两次反向 180° 折出的 Z 形' },
+  { id: 'frame',   name: '方框',     en: 'Square Frame',   cat: 'geo', pattern: '200000000', specs: [36], desc: '36 节平面正方形闭环', view: { q: [0.1825, -0.0756, 0.9057, -0.3751], el: 18 } },
+  { id: 'triring', name: '三角环',   en: 'Triangle Ring',  cat: 'geo', pattern: '310000000000', specs: [36], desc: '36 节立体三角形闭环', view: { q: [0.9184, -0.0416, 0.1004, 0.3804], el: 18 } },
+  { id: 'trefoil', name: '三叶环',   en: 'Trefoil',        cat: 'geo', pattern: '3113313111111111', specs: [48], desc: '48 节三叶状立体闭环', view: { q: [0.5784, 0.2396, 0.7204, 0.2984], el: 18 } },
+  // 经典造型：公式来自 Thomas Wolter 的魔尺图库（thomas-wolter.de，含 Albie Fiore 官方手册造型），
+  // 记法 <块号><L|R><位置> 已换算为本程序的关节步数，并逐个通过碰撞校验
+  { id: 'heart', name: '爱心', en: 'Heart', cat: 'geo', pattern: '02003030000200001010020', specs: [24], desc: '平面心形闭环', src: 'Heart - Lee F.', view: { q: [-0.6932, 0.6932, 0.1397, -0.1397], el: 12 } },
+  { id: 'heart3d', name: '立体爱心', en: '3D Heart', cat: 'geo', pattern: '00123000212133020113232', specs: [24], desc: '正面看是上宽下尖的心形立体造型', src: 'Heart', view: { q: [-0.3187, 0.7694, -0.2118, 0.5114], el: 15 } },
+  { id: 'cross', name: '十字', en: 'Cross', cat: 'geo', pattern: '02022020002200020220202', specs: [24], desc: '平面十字闭环', src: 'Cross', view: { q: [0.0668, 0.3486, 0.8856, 0.2997], el: 30 } },
+  { id: 'crown', name: '皇冠', en: 'Crown', cat: 'geo', pattern: '30201003020130201003020', specs: [24], desc: '立体皇冠', src: 'Crown', view: { q: [-0.0666, -0.2998, 0.8856, -0.3485], el: 22 } },
+  { id: 'infinity', name: '无穷', en: 'Infinity', cat: 'geo', pattern: '33311331133333311331133', specs: [24], desc: '∞ 形双环', src: 'Infinity', view: { q: [-0.1362, -0.6939, 0.6939, -0.1362], el: 12 } },
+  { id: 'triangle', name: '三角形', en: 'Triangle', cat: 'geo', pattern: '00000013000000130000001', specs: [24], desc: '官方手册中的平面三角形闭环', src: 'Triangle', view: { q: [0.3943, 0.587, 0.587, -0.3943], el: 27 } },
+  { id: 'hexagon', name: '六边形', en: 'Hexagon', cat: 'geo', pattern: '00003001000030010000300', specs: [24], desc: '官方手册中的平面六边形闭环', src: 'Hexagon', view: { q: [0.6939, 0.6939, 0.1362, 0.1362], el: 36 } },
+  { id: 'bow', name: '蝴蝶结', en: 'Bow', cat: 'geo', pattern: '33313111333131113331311', specs: [24], desc: '官方手册中的对称闭环造型', src: 'Bow', view: { q: [-0.5936, -0.459, 0.6606, 0.0245], el: 17 } },
+  { id: 'propeller', name: '螺旋桨', en: 'Propeller', cat: 'geo', pattern: '00010313000103130001031', specs: [24], desc: '三叶螺旋桨（官方手册）', src: 'Propeller', view: { q: [0.6961, -0.5802, -0.1244, -0.4042], el: 12 } },
+  { id: 'pyramid', name: '金字塔', en: 'Pyramid', cat: 'geo', pattern: '03210321032102133321113', specs: [24], desc: '层层收拢的金字塔', src: 'Pyramid', view: { q: [0.2118, -0.5114, -0.3187, 0.7694], el: 12 } },
+  { id: 'diamond', name: '钻石', en: 'Diamond', cat: 'geo', pattern: '01003001233131123001003', specs: [24], desc: '正面对称的钻石形闭环', src: 'Diamond - Stig E.', view: { q: [-0.1362, -0.6939, 0.6939, -0.1362], el: 40 } },
+  { id: 'blossom', name: '花朵', en: 'Blossom', cat: 'geo', pattern: '02013102031302013102031', specs: [24], desc: '四瓣花朵', src: 'Blossom', view: { q: [0.9803, 0, -0.1975, 0], el: 12 } },
+  { id: 'glasses', name: '眼镜', en: 'Glasses', cat: 'object', pattern: '02002002030201020020020', specs: [24], desc: '一副眼镜', src: 'Pair of glasses - Jürgen', view: { q: [0.6932, 0.6932, -0.1397, -0.1397], el: 12 } },
+  { id: 'cat', name: '猫', en: 'Cat', cat: 'animal', pattern: '33321303123301131331311', specs: [24], desc: '坐着的猫（官方手册）', src: 'Cat', view: { q: [0.9114, -0.3775, 0.1516, -0.0628], el: 12 } },
+  { id: 'swan', name: '天鹅', en: 'Swan', cat: 'animal', pattern: '02023323212132312123231', specs: [24], desc: '弯颈天鹅（官方手册）', src: 'Swan', view: { q: [0.9233, -0.3824, 0.033, -0.0137], el: 13 } },
+  { id: 'dog', name: '小狗', en: 'Dog', cat: 'animal', pattern: '23332130312333030220220', specs: [24], desc: '小狗（官方手册）', src: 'Dog', view: { q: [0.8882, 0.3679, 0.2543, 0.1053], el: 12 } },
+  { id: 'giraffe', name: '长颈鹿', en: 'Giraffe', cat: 'animal', pattern: '00111231013211100000002', specs: [24], desc: '竖直长颈的长颈鹿（官方手册）', src: 'Giraffe', view: { q: [0.8882, -0.3679, 0.2543, -0.1053], el: 12 } },
+  { id: 'ostrich', name: '鸵鸟', en: 'Ostrich', cat: 'animal', pattern: '20233313113133120200002', specs: [24], desc: '长腿鸵鸟（官方手册）', src: 'Ostrich', view: { q: [0.2599, 0.873, -0.3792, -0.1629], el: 15 } },
+  { id: 'penguin', name: '企鹅', en: 'Penguin', cat: 'animal', pattern: '02202203233313113133102', specs: [24], desc: '企鹅（官方手册）', src: 'Penguin', view: { q: [0.3952, 0.8606, 0.2347, -0.2192], el: 37 } },
+  { id: 'duck', name: '鸭子', en: 'Duck', cat: 'animal', pattern: '20001010032100123001010', specs: [24], desc: '鸭子（官方手册）', src: 'Duck', view: { q: [0.3816, 0.8714, -0.2563, 0.1711], el: 12 } },
+  { id: 'turtle', name: '乌龟', en: 'Turtle', cat: 'animal', pattern: '11131333233131123100310', specs: [24], desc: '乌龟（官方手册，闭环）', src: 'Turtle', view: { q: [0.458, -0.572, -0.0393, 0.6793], el: 12 } },
+  { id: 'frog', name: '青蛙', en: 'Frog', cat: 'animal', pattern: '33113232123010123011311', specs: [24], desc: '青蛙（官方手册）', src: 'Frog', view: { q: [0, -0.1927, 0, 0.9813], el: 19 } },
+  { id: 'seal', name: '海豹', en: 'Seal', cat: 'animal', pattern: '33321110321033321302203', specs: [24], desc: '海豹（官方手册）', src: 'Seal', view: { q: [0.8882, -0.3679, 0.2543, -0.1053], el: 12 } },
+  { id: 'parrot', name: '鹦鹉', en: 'Parrot', cat: 'animal', pattern: '00001103210101012301302', specs: [24], desc: '鹦鹉（官方手册）', src: 'Parrot', view: { q: [0.0604, -0.1458, -0.3779, 0.9123], el: 12 } },
+  { id: 'bird', name: '小鸟', en: 'Bird', cat: 'animal', pattern: '20220001112310132111200', specs: [24], desc: '小鸟（官方手册）', src: 'Bird', view: { q: [-0.198, -0.34, -0.6788, 0.62], el: 31 } },
+  { id: 'camel', name: '骆驼', en: 'Camel', cat: 'animal', pattern: '10212101213231210121003', specs: [24], desc: '骆驼', src: 'camel', view: { q: [0.1397, -0.6932, 0.6932, 0.1397], el: 12 } },
+  { id: 'sheep', name: '绵羊', en: 'Sheep', cat: 'animal', pattern: '13311331311111313333313', specs: [24], desc: '绵羊', src: 'Sheep', view: { q: [0.4556, -0.5383, -0.0615, 0.7063], el: 20 } },
+  { id: 'mouse', name: '老鼠', en: 'Mouse', cat: 'animal', pattern: '13333313110130331311111', specs: [24], desc: '老鼠', src: 'Mouse', view: { q: [-0.3464, 0.886, -0.3022, -0.0603], el: 30 } },
+  { id: 'spider', name: '蜘蛛', en: 'Spider', cat: 'animal', pattern: '11003132030220102131003', specs: [24], desc: '蜘蛛', src: 'Spider', view: { q: [0.0548, -0.3445, 0.8864, -0.3044], el: 12 } },
+  { id: 'chick', name: '小鸡', en: 'Chick', cat: 'animal', pattern: '11123232111233321212333', specs: [24], desc: '小鸡', src: 'Chick', view: { q: [0.056, -0.7049, 0.7049, 0.056], el: 35 } },
+  { id: 'elephant', name: '大象', en: 'Elephant', cat: 'animal', pattern: '03031233213030220220220', specs: [24], desc: '大象', src: 'Elephant - Saverio C.', view: { q: [-0.3826, 0.9236, -0.0086, 0.0208], el: 12 } },
+  { id: 'flamingo', name: '火烈鸟', en: 'Flamingo', cat: 'animal', pattern: '20002022020220220002202', specs: [24], desc: '火烈鸟', src: 'Flamingo - Felix W.', view: { q: [0.3253, 0.1834, 0.8263, -0.4215], el: 30 } },
+  { id: 'cobra', name: '眼镜蛇', en: 'Cobra', cat: 'animal', pattern: '03022022030002112102020', specs: [24], desc: '眼镜蛇（官方手册）', src: 'Giant cobra', view: { q: [0.6445, 0, 0.7646, 0], el: 22 } },
+  { id: 'airplane', name: '飞机', en: 'Airplane', cat: 'object', pattern: '20001000220002002202100', specs: [24], desc: '飞机（官方手册）', src: 'Airplane', view: { q: [-0.1171, 0.8796, -0.3643, -0.2827], el: 12 } },
+  { id: 'rocket', name: '火箭', en: 'Rocket', cat: 'object', pattern: '20030100001230000301002', specs: [24], desc: '竖立的火箭（官方手册）', src: 'Rocket', view: { q: [0.8328, 0, 0.5535, 0], el: 35 } },
+  { id: 'robot', name: '机器人', en: 'Robot', cat: 'object', pattern: '01031113333211113331030', specs: [24], desc: '机器人（官方手册）', src: 'Robot', view: { q: [-0.3187, 0.7694, -0.2118, 0.5114], el: 12 } },
+  { id: 'telephone', name: '电话', en: 'Telephone', cat: 'object', pattern: '00000011313300000011313', specs: [24], desc: '电话（官方手册，闭环）', src: 'Telephone', view: { q: [-0.2841, 0.204, 0.8414, 0.412], el: 25 } },
+  { id: 'desk', name: '书桌', en: 'Desk', cat: 'object', pattern: '11233112310220312331123', specs: [24], desc: '书桌（官方手册，闭环）', src: 'Desk', view: { q: [0.3386, 0.0379, 0.3109, 0.8873], el: 13 } },
+  { id: 'mushroom', name: '蘑菇', en: 'Mushroom', cat: 'object', pattern: '02300132113133212030220', specs: [24], desc: '蘑菇', src: 'Mushroom', view: { q: [-0.4586, -0.5822, 0.0324, 0.6706], el: 12 } },
+  { id: 'cactus', name: '仙人掌', en: 'Cactus', cat: 'object', pattern: '32120032102203210023210', specs: [24], desc: '仙人掌', src: 'Cactus', view: { q: [0.3553, -0.1472, 0.8528, -0.3533], el: 12 } },
+  { id: 'snowman', name: '雪人', en: 'Snowman', cat: 'object', pattern: '02202200022022000220220', specs: [24], desc: '雪人', src: 'Snowman', view: { q: [-0.0178, 0.9229, -0.3823, -0.0429], el: 19 } },
+  { id: 'speedboat', name: '快艇', en: 'Speedboat', cat: 'object', pattern: '00100321001230032100300', specs: [24], desc: '快艇', src: 'Speedboat', view: { q: [0.3679, 0.8882, 0.1053, 0.2543], el: 40 } },
+  { id: 'chair', name: '椅子', en: 'Chair', cat: 'object', pattern: '33130022022022001311131', specs: [24], desc: '椅子', src: 'Chair - Stig E.', view: { q: [0.6674, 0.2764, 0.6389, 0.2646], el: 13 } },
+];
+// ===PRESET META END===
+// ===PRESET DATA START===
+// 自动生成，请勿手改：s = 每个关节的 90° 步数（0..3），p = 从直线态出发的折叠序列（±(关节号+1)）
+const PRESET_DATA = (() => {
+  const raw = {"line":{"12":{"s":"00000000000","p":[]},"24":{"s":"00000000000000000000000","p":[]},"36":{"s":"00000000000000000000000000000000000","p":[]},"48":{"s":"00000000000000000000000000000000000000000000000","p":[]}},"zigzag":{"12":{"s":"02020202020","p":[10,10,8,8,6,6,4,4,2,2]},"24":{"s":"02020202020202020202020","p":[22,22,20,20,18,18,16,16,14,14,12,12,10,10,8,8,6,6,4,4,2,2]},"36":{"s":"02020202020202020202020202020202020","p":[34,34,32,32,30,30,28,28,26,26,24,24,22,22,20,20,18,18,16,16,14,14,12,12,10,10,8,8,6,6,4,4,2,2]},"48":{"s":"02020202020202020202020202020202020202020202020","p":[46,46,44,44,42,42,40,40,38,38,36,36,34,34,32,32,30,30,28,28,26,26,24,24,22,22,20,20,18,18,16,16,14,14,12,12,10,10,8,8,6,6,4,4,2,2]}},"stair":{"12":{"s":"02000200020","p":[10,10,6,6,2,2]},"24":{"s":"02000200020002000200020","p":[22,22,18,18,14,14,10,10,6,6,2,2]},"36":{"s":"02000200020002000200020002000200020","p":[34,34,30,30,26,26,22,22,18,18,14,14,10,10,6,6,2,2]},"48":{"s":"02000200020002000200020002000200020002000200020","p":[46,46,42,42,38,38,34,34,30,30,26,26,22,22,18,18,14,14,10,10,6,6,2,2]}},"squarew":{"12":{"s":"20202020202","p":[11,11,9,9,7,7,5,5,3,3,1,1]},"24":{"s":"20202020202020202020202","p":[23,23,21,21,19,19,17,17,15,15,13,13,11,11,9,9,7,7,5,5,3,3,1,1]},"36":{"s":"20202020202020202020202020202020202","p":[35,35,33,33,31,31,29,29,27,27,25,25,23,23,21,21,19,19,17,17,15,15,13,13,11,11,9,9,7,7,5,5,3,3,1,1]},"48":{"s":"20202020202020202020202020202020202020202020202","p":[47,47,45,45,43,43,41,41,39,39,37,37,35,35,33,33,31,31,29,29,27,27,25,25,23,23,21,21,19,19,17,17,15,15,13,13,11,11,9,9,7,7,5,5,3,3,1,1]}},"wave":{"12":{"s":"01100110011","p":[11,10,7,6,3,2]},"24":{"s":"01100110011001100110011","p":[23,22,19,18,15,14,11,10,7,6,3,2]},"36":{"s":"01100110011001100110011001100110011","p":[35,34,31,30,27,26,23,22,19,18,15,14,11,10,7,6,3,2]},"48":{"s":"01100110011001100110011001100110011001100110011","p":[47,46,43,42,39,38,35,34,31,30,27,26,23,22,19,18,15,14,11,10,7,6,3,2]}},"helix":{"12":{"s":"11111111111","p":[11,10,9,8,7,6,5,4,3,2,1]},"24":{"s":"11111111111111111111111","p":[23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1]},"36":{"s":"11111111111111111111111111111111111","p":[35,34,33,32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1]},"48":{"s":"11111111111111111111111111111111111111111111111","p":[47,46,45,44,43,42,41,40,39,38,37,36,35,34,33,32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1]}},"hexloop":{"12":{"s":"31003100310","p":[-1,2,-5,6,-9,10]}},"arch":{"12":{"s":"13031013031","p":[5,7,-4,-8,-2,1,11,-10]}},"column":{"12":{"s":"32313231323","p":[6,-5,-7,6,-3,-9,-2,-10,-1,-2,4,-11,-10,8]},"24":{"s":"32313231323132313231323","p":[-1,2,2,4,-5,-21,6,6,8,-9,10,10,12,-13,14,14,16,-17,-22,-18,-19,14,-15,-18,16,-14,-23,2,-3,-22,6,-7,20,10,-11,-2,-4,-6,-16,-12,4,-8,-10,12,8]}},"ball":{"24":{"s":"11331311313311331311313","p":[-23,22,21,20,21,19,-18,17,-15,-16,14,13,-12,-11,10,-9,7,-6,5,-3,8,1,-4,2,21]}},"pinwheel":{"24":{"s":"21302310213023102130231","p":[23,-17,21,-5,-14,10,7,-6,15,13,-19,13,18,2,-17,-1,-11,-1,-22,9,21,9,-5,-3]}},"octagon":{"24":{"s":"33001100330011003300110","p":[22,21,-18,-17,14,13,-10,-9,6,-2,-1,5]}},"bolt":{"24":{"s":"20000020000020000020000","p":[19,19,13,13,7,7,1,1]}},"frame":{"36":{"s":"20000000020000000020000000020000000","p":[28,28,19,19,10,1,1,10]}},"triring":{"36":{"s":"31000000000031000000000031000000000","p":[-1,2,-13,14,-25,26]}},"trefoil":{"48":{"s":"31133131111111113113313111111111311331311111111","p":[19,26,9,31,11,8,44,2,22,35,27,38,-20,43,6,34,47,18,28,29,40,14,-7,46,-33,16,-1,-21,24,42,30,25,10,15,3,-37,41,-36,-4,-23,-17,32,-39,13,-5,45,12]}},"heart":{"24":{"s":"02003030000200001010020","p":[-22,-22,19,17,-12,-12,-7,-5,-2,-2]}},"heart3d":{"24":{"s":"00123000212133020113232","p":[3,4,-5,4,9,10,9,11,12,-13,-14,16,16,18,19,-21,-22,-20,-21,23,23,11]}},"cross":{"24":{"s":"02022020002200020220202","p":[-23,-23,-21,-21,-19,-19,-18,-18,-16,-16,-12,-12,-11,-7,-11,-7,-5,-5,4,-2,-2,4]}},"crown":{"24":{"s":"30201003020130201003020","p":[-1,-3,-3,5,-8,-10,-10,12,-13,-15,-15,17,-20,-22,-22]}},"infinity":{"24":{"s":"33311331133333311331133","p":[-1,-2,-3,4,5,-6,-7,8,9,-10,-12,-11,-13,-14,-15,16,17,-18,-19,20,-22,-23,21]}},"triangle":{"24":{"s":"00000013000000130000001","p":[23,-16,15,-8,7]}},"hexagon":{"24":{"s":"00003001000030010000300","p":[-21,16,-13,8,-5]}},"bow":{"24":{"s":"33313111333131113331311","p":[-1,-2,-3,4,-5,7,6,8,-9,-10,-11,12,-13,15,16,-17,14,-18,-19,20,22,23,-21]}},"propeller":{"24":{"s":"00010313000103130001031","p":[23,-22,20,-16,15,-14,12,-8,7,4,-6]}},"pyramid":{"24":{"s":"03210321032102133321113","p":[-2,3,4,3,-6,7,8,-10,7,-11,12,14,15,14,-11,-17,-16,-18,19,20,21,19,-23,22]}},"diamond":{"24":{"s":"01003001233131123001003","p":[2,-5,8,9,-10,-11,12,9,-13,15,14,16,-17,16,-23,20]}},"blossom":{"24":{"s":"02013102031302013102031","p":[2,2,4,-5,6,8,8,-10,-12,14,14,11,16,18,20,20,-17,23,-22]}},"glasses":{"24":{"s":"02002002030201020020020","p":[2,2,5,8,8,5,-10,12,12,14,16,16,19,22,22,19]}},"cat":{"24":{"s":"33321303123301131331311","p":[-1,-2,-3,4,5,-6,4,-8,9,10,-11,-12,14,10,15,-16,17,-19,20,-18,-21,23,22]}},"swan":{"24":{"s":"02023323212132312123231","p":[2,2,4,-5,4,-6,7,-8,7,9,10,11,12,11,9,-13,-14,-15,16,17,18,17,19,-20,-21,-22,-21,19,23,-14]}},"dog":{"24":{"s":"23332130312333030220220","p":[-22,-22,-21,-21,-19,-19,-18,-18,-16,-14,-13,-12,-11,-11,10,-9,-7,6,-5,-5,-3,-4,-2,-1,-1]}},"giraffe":{"24":{"s":"00111231013211100000002","p":[3,4,5,-6,-7,8,-6,10,-11,-12,13,14,-12,15,23,23]}},"ostrich":{"24":{"s":"20233313113133120200002","p":[12,-11,-13,-14,9,15,-8,10,-16,-16,7,-18,-18,-5,-4,-3,-6,-3,-1,-1,-23,-23]}},"penguin":{"24":{"s":"02202203233313113133102","p":[-23,-23,21,-20,-19,18,-17,15,16,-14,13,-11,-12,-10,-9,-9,-8,-6,-6,5,5,-3,-3,-2,-2]}},"duck":{"24":{"s":"20001010032100123001010","p":[1,1,5,7,-10,12,15,-16,-17,20,22,-16,-11,-11]}},"turtle":{"24":{"s":"11131333233131123100310","p":[1,2,3,-4,5,-7,-6,-8,-9,-10,-11,12,-13,15,14,-16,-17,18,-21,22,-16,-9]}},"frog":{"24":{"s":"33113232123010123011311","p":[23,22,-21,20,19,-17,-16,-16,15,13,-11,-10,-10,9,8,8,-7,-6,-5,-6,4,3,-2,-1]}},"seal":{"24":{"s":"33321110321033321302203","p":[11,-13,-10,-10,-14,-9,-15,-16,-16,7,17,6,5,-4,-4,-21,20,-21,20,-18,-2,-3,-1,-23]}},"parrot":{"24":{"s":"00001103210101012301302","p":[5,6,-8,-9,10,12,-9,14,16,-17,-18,20,-17,-21,23,23]}},"bird":{"24":{"s":"20220001112310132111200","p":[-21,-21,20,19,18,-17,-17,-16,15,13,-12,-11,-11,9,10,8,-4,-4,-3,-3,-1,-1]}},"camel":{"24":{"s":"10212101213231210121003","p":[1,3,3,4,5,5,8,9,9,10,-11,-12,-13,-12,14,15,16,15,6,18,19,20,19,-23]}},"sheep":{"24":{"s":"13311331311111313333313","p":[12,11,13,10,14,-9,-15,8,16,-6,-7,-18,-17,5,-19,4,-21,-20,-2,22,1,-23,-3]}},"mouse":{"24":{"s":"13333313110130331311111","p":[12,-13,10,9,-15,-8,7,17,-18,-5,19,-4,-6,20,-3,21,-16,-2,22,1,23]}},"spider":{"24":{"s":"11003132030220102131003","p":[1,2,-5,6,-8,-7,-8,-10,-12,-12,-13,-13,15,-17,-17,18,-19,20,-23]}},"chick":{"24":{"s":"11123232111233321212333","p":[1,2,3,4,-5,-6,-7,-6,4,8,9,10,8,11,12,-13,-14,12,-15,16,17,18,19,18,16,-20,-21,-22,-23,-20]}},"elephant":{"24":{"s":"03031233213030220220220","p":[-22,-22,-21,-21,-19,-19,-18,-18,-16,-16,-15,-15,-13,-11,10,-9,-9,-7,-8,-6,-6,5,-4,-2]}},"flamingo":{"24":{"s":"20002022020220220002202","p":[-23,-23,-21,-21,-20,-20,-16,-16,-15,-15,-13,-13,-12,-12,-10,-10,-8,-8,-7,-7,-5,-5,-1,-1]}},"cobra":{"24":{"s":"03022022030002112102020","p":[-22,-22,-20,-20,18,-17,-17,16,15,-14,-14,-10,-8,-8,-7,-7,-5,-5,-4,-4,-2]}},"airplane":{"24":{"s":"20001000220002002202100","p":[21,-20,-20,-18,-18,-17,-17,-14,-14,-10,-10,-9,-9,5,-1,-1]}},"rocket":{"24":{"s":"20030100001230000301002","p":[-12,11,-13,6,-18,-12,-4,20,-1,-1,-23,-23]}},"robot":{"24":{"s":"01031113333211113331030","p":[-22,2,20,-4,-19,5,-18,6,-17,7,16,-8,15,-9,14,-10,13,-11,-12,-12]}},"telephone":{"24":{"s":"00000011313300000011313","p":[7,8,-9,10,-12,-11,19,20,-21,-23,22]}},"desk":{"24":{"s":"11233112310220312331123","p":[-23,1,-22,-22,2,21,-3,-3,20,-4,-19,-5,-18,6,-17,-17,7,16,-8,-8,-9,-13,-13,-15,-12,-12,10]}},"mushroom":{"24":{"s":"02300132113133212030220","p":[-22,-22,-21,-21,-19,-17,-17,16,-15,-15,-14,-13,12,-11,9,10,-8,-8,-7,6,-3,-2,-2]}},"cactus":{"24":{"s":"32120032102203210023210","p":[22,-21,-21,-20,-19,-19,16,-15,-15,12,11,12,-14,11,9,-8,-7,-8,-4,-4,3,2,2,-1]}},"snowman":{"24":{"s":"02202200022022000220220","p":[-22,-22,-21,-21,-19,-19,-18,-18,-14,-14,-13,-13,-11,-11,-10,-10,-6,-6,-5,-5,-3,-3,-2,-2]}},"speedboat":{"24":{"s":"00100321001230032100300","p":[3,-6,-7,8,11,-7,12,-13,-16,12,17,18,-21,17]}},"chair":{"24":{"s":"33130022022022001311131","p":[-1,-2,3,-4,-7,-7,-8,-10,-10,-8,-11,-11,-13,-13,-14,-14,-18,19,17,20,21,-22,23]}}};
+  const data = {};
+  for (const id in raw) {
+    data[id] = {};
+    for (const n in raw[id]) data[id][n] = { steps: raw[id][n].s.split('').map(Number), path: raw[id][n].p.map(v => ({ joint: Math.abs(v) - 1, dir: Math.sign(v) })) };
+  }
+  return data;
+})();
+// ===PRESET DATA END===
+</script>
+
+<!-- Three.js 加载：多 CDN 竞速，择优写入 import map 后再启动应用模块 -->
+<script>
+(function () {
+  const VERSION = '0.160.0';
+  const BASES = [
+    'https://cdn.jsdelivr.net/npm/three@' + VERSION + '/',
+    'https://unpkg.com/three@' + VERSION + '/',
+    'https://fastly.jsdelivr.net/npm/three@' + VERSION + '/',
+    'https://gcore.jsdelivr.net/npm/three@' + VERSION + '/',
+    'https://registry.npmmirror.com/three/' + VERSION + '/files/',
+  ];
+  const text = document.getElementById('loadingText');
+  function probe(base) {
+    return new Promise((resolve, reject) => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, 6000);
+      fetch(base + 'package.json', { signal: ctl.signal, cache: 'force-cache' })
+        .then(r => { clearTimeout(timer); r.ok ? resolve(base) : reject(new Error(r.status)); })
+        .catch(e => { clearTimeout(timer); reject(e); });
+    });
+  }
+  function any(ps) {
+    return new Promise((resolve, reject) => {
+      let left = ps.length;
+      ps.forEach(p => p.then(resolve, () => { if (--left === 0) reject(new Error('all failed')); }));
+    });
+  }
+  any(BASES.map(probe)).then(base => {
+    const map = document.createElement('script');
+    map.type = 'importmap';
+    map.textContent = JSON.stringify({ imports: { 'three': base + 'build/three.module.js', 'three/addons/': base + 'examples/jsm/' } });
+    document.head.appendChild(map);
+    const app = document.createElement('script');
+    app.type = 'module';
+    app.textContent = document.getElementById('app-src').textContent;
+    document.body.appendChild(app);
+  }).catch(() => {
+    const el = document.getElementById('loading');
+    el.classList.add('err');
+    text.innerHTML = '无法从 CDN 加载 Three.js（已尝试 jsDelivr / unpkg / npmmirror）。<br>请检查网络后刷新页面。';
+  });
+})();
+</script>
+
+<script type="text/x-twist-module" id="app-src">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const C = window.SnakeCore;
+const $ = id => document.getElementById(id);
+const STORE_CUR = 'twist-atelier:v1:current';
+const STORE_SAVED = 'twist-atelier:v1:saved';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+
+// ======================= 配色 =======================
+const SCHEMES = [
+  { id: 'blue-orange', name: '蓝橙', swatch: ['#2f6ff0', '#ff7a1a'], color: (i) => i % 2 ? '#ff7a1a' : '#2f6ff0' },
+  { id: 'mono',        name: '黑白', swatch: ['#24262c', '#f3f0ea'], color: (i) => i % 2 ? '#f3f0ea' : '#24262c' },
+  { id: 'rainbow',     name: '彩虹', swatch: ['#ff5a5f', '#ffb020', '#3cc46b', '#2f8cf0', '#8b5cf6'], color: (i, n) => new THREE.Color().setHSL((i / n) * 0.86, 0.74, 0.56).getStyle() },
+  { id: 'mint',        name: '薄荷', swatch: ['#18a88f', '#f3f0ea'], color: (i) => i % 2 ? '#f3f0ea' : '#18a88f' },
+];
+const schemeById = id => SCHEMES.find(s => s.id === id) || SCHEMES[0];
+
+// ======================= 状态 =======================
+const S = {
+  n: 24,
+  steps: new Array(23).fill(0),   // 唯一状态来源：每个关节的 90° 步数
+  sel: -1,
+  hover: -1,
+  scheme: 'blue-orange',
+  hist: [], hi: -1,
+  busy: false,                    // 有关节动画进行中
+  pb: null,                       // 进行中的变形播放
+  lastPlay: null,
+  autoCenter: true,
+  speed: 1,
+  presetId: null,
+  view: null,                     // 当前摆放朝向（null = 默认）
+};
+const zeros = n => new Array(n - 1).fill(0);
+const sameSteps = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const degOf = k => C.stepToDeg(k);
+const fmtDeg = d => d > 0 ? '+' + d + '°' : d + '°';
+const pad2 = i => String(i).padStart(2, '0');
+const JN = j => 'J' + pad2(j + 1);
+
+// ======================= Three.js 场景 =======================
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x000000, 0);
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+scene.environment = envTex;
+
+const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 500);
+camera.position.set(10, 9, 16);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.09;
+controls.minDistance = 2;
+controls.maxDistance = 140;
+controls.zoomSpeed = 0.9;
+
+scene.add(new THREE.HemisphereLight(0xfff8ee, 0xcbbfac, 0.75));
+const key = new THREE.DirectionalLight(0xffffff, 1.9);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.bias = -0.0004;
+key.shadow.normalBias = 0.025;
+key.shadow.radius = 4;
+scene.add(key, key.target);
+const fill = new THREE.DirectionalLight(0xdfe7ff, 0.55);
+fill.position.set(-10, 5, -8);
+scene.add(fill);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ color: 0x3a2a12, opacity: 0.16 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// 层级：offset（自动居中平移）→ frame（固定摆放朝向）→ 各节 / 关节指示器（矩阵直接来自运动学）
+const offset = new THREE.Group();
+const frame = new THREE.Group();
+frame.rotation.z = Math.PI / 4;      // 让直线态水平摆放
+offset.add(frame);
+scene.add(offset);
+// 展示朝向：默认让直线态水平；经典造型带 view = { q: 摆放四元数, el: 相机仰角° }，让它立在地面上、按原图的正面示人
+const DEFAULT_Q = frame.quaternion.clone();
+const viewQuat = v => v ? new THREE.Quaternion(...v.q).normalize() : DEFAULT_Q.clone();
+function parseView(v) {
+  if (!v || !Array.isArray(v.q) || v.q.length !== 4 || !v.q.every(Number.isFinite) || Math.hypot(...v.q) < 0.5 || !Number.isFinite(v.el)) return null;
+  return { q: v.q.slice(), el: Math.max(5, Math.min(75, v.el)) };
+}
+
+// ---- 楔块几何（所有节共享同一份几何体） ----
+function makeWedgeGeometry() {
+  const gap = 0.034, r = 0.05, s = gap / 2 + r;
+  const h = 1 - s * Math.SQRT2 - s;
+  const shape = new THREE.Shape();
+  shape.moveTo(s, s); shape.lineTo(h, s); shape.lineTo(s, h); shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 1 - 2 * s, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 1 });
+  geo.translate(0, 0, s);
+  geo.computeBoundingSphere();
+  return geo;
+}
+const wedgeGeo = makeWedgeGeometry();
+function makeMaterial(color) {
+  return new THREE.MeshPhysicalMaterial({ color, roughness: 0.36, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.28, envMapIntensity: 0.75, emissive: 0x000000 });
+}
+
+let meshes = [];
+function buildSnake(n) {
+  for (const m of meshes) { frame.remove(m); m.material.dispose(); }
+  meshes = [];
+  const sch = schemeById(S.scheme);
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(wedgeGeo, makeMaterial(sch.color(i, n)));
+    m.matrixAutoUpdate = false;
+    m.castShadow = true; m.receiveShadow = true;
+    m.userData.index = i;
+    frame.add(m);
+    meshes.push(m);
+  }
+}
+function applyScheme() {
+  const sch = schemeById(S.scheme);
+  meshes.forEach((m, i) => m.material.color.set(sch.color(i, meshes.length)));
+}
+
+// ---- 关节指示器：接缝方框 + 正向旋转箭头 + 轴线 ----
+const indicator = new THREE.Group();
+indicator.matrixAutoUpdate = false;
+indicator.visible = false;
+frame.add(indicator);
+(function buildIndicator() {
+  const sq = new THREE.Shape();
+  const o = 0.64, i = 0.5;
+  sq.moveTo(-o, -o); sq.lineTo(o, -o); sq.lineTo(o, o); sq.lineTo(-o, o); sq.closePath();
+  const hole = new THREE.Path(); hole.moveTo(-i, -i); hole.lineTo(-i, i); hole.lineTo(i, i); hole.lineTo(i, -i); hole.closePath();
+  sq.holes.push(hole);
+  const frameGeo = new THREE.ShapeGeometry(sq);
+  const frameMesh = new THREE.Mesh(frameGeo, new THREE.MeshBasicMaterial({ color: 0x1d2230, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  // ShapeGeometry 在 XY 平面，旋到关节面（局部 x=0 的 YZ 平面）
+  frameMesh.rotation.y = Math.PI / 2;
+  frameMesh.position.set(0, 0.5, 0.5);
+  indicator.add(frameMesh);
+
+  const R = 1.02, a0 = 0.35, a1 = Math.PI * 1.55;
+  const pts = [];
+  for (let k = 0; k <= 48; k++) { const a = a0 + (a1 - a0) * k / 48; pts.push(new THREE.Vector3(-0.5, 0.5 + R * Math.cos(a), 0.5 + R * Math.sin(a))); }
+  const arcMat = new THREE.MeshBasicMaterial({ color: 0x1d2230, transparent: true, opacity: 0.88, depthTest: false });
+  const headMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.98, depthTest: false });
+  const arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.05, 8, false), arcMat);
+  arc.renderOrder = 10;
+  indicator.add(arc);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.38, 20), headMat);
+  const tip = new THREE.Vector3(-0.5, 0.5 + R * Math.cos(a1), 0.5 + R * Math.sin(a1));
+  const tan = new THREE.Vector3(0, -Math.sin(a1), Math.cos(a1));
+  head.position.copy(tip).addScaledVector(tan, 0.12);
+  head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+  head.renderOrder = 10;
+  indicator.add(head);
+  const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.6, 8), new THREE.MeshBasicMaterial({ color: 0x1d2230, transparent: true, opacity: 0.5, depthTest: false }));
+  axis.rotation.z = Math.PI / 2;
+  axis.position.set(-0.3, 0.5, 0.5);
+  axis.renderOrder = 9;
+  indicator.add(axis);
+})();
+
+// ---- 把运动学结果写进网格矩阵 ----
+const tmpM = new THREE.Matrix4();
+const setMat = (obj, W) => {
+  const R = W.R, t = W.t;
+  obj.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
+  obj.matrixWorldNeedsUpdate = true;
+};
+let curW = [];
+function applyTransforms(W) {
+  curW = W;
+  for (let i = 0; i < meshes.length; i++) setMat(meshes[i], W[i]);
+  if (S.sel >= 0 && S.sel < W.length - 1) { setMat(indicator, W[S.sel]); indicator.visible = true; }
+  else indicator.visible = false;
+}
+const applyExact = () => applyTransforms(C.fk(S.n, S.steps));
+
+// ---- 世界空间包围盒（考虑 frame 旋转，不含 offset） ----
+const LOCAL_VERTS = [[0,0,0],[1,0,0],[0,1,0],[0,0,1],[1,0,1],[0,1,1]].map(p => new THREE.Vector3(...p));
+function snakeBox(W) {
+  frame.updateMatrix();
+  const box = new THREE.Box3(), v = new THREE.Vector3(), m = new THREE.Matrix4();
+  for (const w of W) {
+    m.set(w.R[0], w.R[1], w.R[2], w.t[0], w.R[3], w.R[4], w.R[5], w.t[1], w.R[6], w.R[7], w.R[8], w.t[2], 0, 0, 0, 1).premultiply(frame.matrix);
+    for (const p of LOCAL_VERTS) box.expandByPoint(v.copy(p).applyMatrix4(m));
+  }
+  return box;
+}
+
+// ---- 居中 / 视角动画 ----
+const tweens = [];
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function tween(dur, fn) {
+  return new Promise(res => tweens.push({ t0: performance.now(), dur, fn, res }));
+}
+let groundTarget = 0;
+function recenter(animate = true) {
+  const box = snakeBox(C.fk(S.n, S.steps));
+  const c = box.getCenter(new THREE.Vector3());
+  const target = S.autoCenter ? c.clone().negate() : offset.position.clone();
+  const minY = box.min.y + target.y;
+  const from = offset.position.clone(), g0 = ground.position.y;
+  groundTarget = minY - 0.02;
+  updateShadowCam(box, target);
+  if (!animate) { offset.position.copy(target); ground.position.y = groundTarget; return; }
+  tween(520, e => { offset.position.lerpVectors(from, target, e); ground.position.y = g0 + (groundTarget - g0) * e; });
+}
+function updateShadowCam(box, off) {
+  const size = box.getSize(new THREE.Vector3());
+  const r = Math.max(size.x, size.y, size.z) * 0.75 + 3;
+  const c = box.getCenter(new THREE.Vector3()).add(off);
+  key.position.set(c.x + r * 0.55, c.y + r * 1.6 + 6, c.z + r * 0.9);
+  key.target.position.copy(c);
+  const sc = key.shadow.camera;
+  sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 0.5; sc.far = r * 6 + 30;
+  sc.updateProjectionMatrix();
+}
+const DEFAULT_DIR = new THREE.Vector3(0.42, 0.5, 1).normalize();
+// 造型的推荐观察方向：方位角与默认视角一致，仰角取自造型数据
+function viewDir(v) {
+  if (!v) return DEFAULT_DIR.clone();
+  const az = Math.atan2(DEFAULT_DIR.x, DEFAULT_DIR.z), el = THREE.MathUtils.degToRad(v.el);
+  return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+}
+// 平滑转到新的摆放朝向（不改变关节状态），途中地面随之贴合
+function setView(v, animate = true) {
+  v = parseView(v);
+  const same = JSON.stringify(v) === JSON.stringify(S.view);
+  S.view = v;
+  if (same) return Promise.resolve();
+  const q0 = frame.quaternion.clone(), q1 = viewQuat(v);
+  if (!animate) { frame.quaternion.copy(q1); recenter(false); return Promise.resolve(); }
+  return tween(700, e => { frame.quaternion.slerpQuaternions(q0, q1, e); recenter(false); });
+}
+function fitView(resetDir = false, animate = true) {
+  const box = snakeBox(curW.length ? curW : C.fk(S.n, S.steps));
+  const off = S.autoCenter ? box.getCenter(new THREE.Vector3()).negate() : offset.position.clone();
+  box.translate(off);
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+  const fov = THREE.MathUtils.degToRad(camera.fov);
+  const aspect = Math.max(camera.aspect, 0.4);
+  const fitH = sphere.radius / Math.sin(fov / 2);
+  const fitW = sphere.radius / Math.sin(Math.atan(Math.tan(fov / 2) * aspect));
+  const dist = Math.max(fitH, fitW) * 1.08 + 1;
+  const dir = resetDir ? viewDir(S.view) : camera.position.clone().sub(controls.target).normalize();
+  const toPos = sphere.center.clone().addScaledVector(dir, dist), toTgt = sphere.center.clone();
+  if (!animate) { camera.position.copy(toPos); controls.target.copy(toTgt); controls.update(); return; }
+  const p0 = camera.position.clone(), t0 = controls.target.clone();
+  tween(650, e => { camera.position.lerpVectors(p0, toPos, e); controls.target.lerpVectors(t0, toTgt, e); });
+}
+
+// ======================= 关节动画 =======================
+const DUR90 = 300;
+function animateJoint(j, delta, dur) {
+  return new Promise(resolve => {
+    const base = S.steps[j] * Math.PI / 2;
+    S.busy = true;
+    S.anim = { j, delta, base, t0: performance.now(), dur: Math.max(60, dur), resolve };
+  });
+}
+function stepAnim(now) {
+  const a = S.anim;
+  if (!a) return;
+  const t = Math.min(1, (now - a.t0) / a.dur);
+  const theta = a.base + a.delta * (Math.PI / 2) * ease(t);
+  if (t < 1) {
+    applyTransforms(C.fkFloat(S.n, S.steps, { joint: a.j, theta }));
+  } else {
+    // 动画结束：落到精确整数状态并由角度数组重新计算全部节，杜绝累计漂移
+    S.steps[a.j] = C.norm(S.steps[a.j] + a.delta);
+    S.anim = null; S.busy = false;
+    applyExact();
+    onStepsChanged(a.j);
+    a.resolve();
+  }
+}
+
+// ======================= 历史与持久化 =======================
+function snapshot() { return { n: S.n, steps: S.steps.slice(), view: S.view }; }
+function commit(label) {
+  const snap = snapshot();
+  const top = S.hist[S.hi];
+  if (top && top.n === snap.n && sameSteps(top.steps, snap.steps)) { refreshAll(); return; }
+  S.hist = S.hist.slice(0, S.hi + 1);
+  S.hist.push({ ...snap, label });
+  if (S.hist.length > 400) S.hist.shift();
+  S.hi = S.hist.length - 1;
+  persistCurrent();
+  refreshAll();
+  recenter();
+}
+function persistCurrent() {
+  store.set(STORE_CUR, { n: S.n, angles: S.steps.map(degOf), scheme: S.scheme, autoCenter: S.autoCenter, view: S.view });
+}
+
+// 立即切换到某个状态（用于撤销 / 导入兜底 / 规格切换）
+function setStateInstant(n, steps) {
+  if (n !== S.n || meshes.length !== n) {
+    S.n = n; buildSnake(n);
+    if (S.sel >= n - 1) S.sel = -1;
+  }
+  S.steps = steps.slice();
+  applyExact();
+}
+
+async function undo() { if (S.hi <= 0) return; await stopForManual(); go(S.hi - 1); }
+async function redo() { if (S.hi >= S.hist.length - 1) return; await stopForManual(); go(S.hi + 1); }
+async function go(idx) {
+  if (S.busy) return;
+  const target = S.hist[idx];
+  S.hi = idx;
+  await setView(target.view);
+  if (target.n === S.n) {
+    const diff = S.steps.map((v, i) => v !== target.steps[i] ? i : -1).filter(i => i >= 0);
+    if (diff.length === 1) {
+      const j = diff[0], d = (target.steps[j] - S.steps[j] + 4) % 4;
+      const cands = d === 1 ? [1] : d === 3 ? [-1] : [2, -2];
+      for (const delta of cands) {
+        if (C.checkMove(S.n, S.steps, j, delta).ok) {
+          select(j, false);
+          await animateJoint(j, delta, DUR90 * Math.abs(delta) * 0.8);
+          persistCurrent(); refreshAll(); recenter();
+          return;
+        }
+      }
+    }
+  }
+  setStateInstant(target.n, target.steps);
+  persistCurrent(); refreshAll(); recenter();
+  if (target.n !== (S.hist[idx + 1] || S.hist[idx - 1] || target).n) fitView(false);
+}
+
+// ======================= 单关节操作 =======================
+async function rotateSelected(delta) {
+  if (S.sel < 0) { toast('请先选中一个关节（点击接缝，或按 ← / →）'); return; }
+  return rotateJoint(S.sel, delta);
+}
+async function rotateJoint(j, delta) {
+  if (S.busy) return;
+  await stopForManual();
+  if (S.busy) return;
+  const r = C.checkMove(S.n, S.steps, j, delta);
+  const label = `${JN(j)} ${delta > 0 ? '+' : '−'}${Math.abs(delta) * 90}°`;
+  if (!r.ok) {
+    const [a, b] = r.pairs[0];
+    const msg = r.reason === 'final'
+      ? `无法转动：${label} 后第 ${a + 1} 节与第 ${b + 1} 节会重叠`
+      : `无法转动：${label} 途中第 ${b + 1} 节会撞上第 ${a + 1} 节`;
+    toast(msg, 'warn');
+    flashCollision(r.pairs.flat());
+    shakeTag();
+    return false;
+  }
+  await animateJoint(j, delta, DUR90 * (Math.abs(delta) === 2 ? 1.6 : 1));
+  S.presetId = null;
+  commit(label);
+  return true;
+}
+async function setJointAngle(j, step) {
+  const d = (step - S.steps[j] + 4) % 4;
+  if (d === 0) return;
+  if (d === 2) { if (!(await rotateJoint(j, 2))) return; return; }
+  return rotateJoint(j, d === 1 ? 1 : -1);
+}
+
+// ======================= 变形播放（预设 / 重建 / 重置） =======================
+function isZero(s) { return s.every(v => v === 0); }
+function storedPathFor(n, steps) {
+  for (const id in PRESET_DATA) {
+    const d = PRESET_DATA[id][n];
+    if (d && d.path && sameSteps(d.steps, steps)) return d.path;
+  }
+  return null;
+}
+// 规划从 from 到 to 的逐步合法路径：先直接搜索，再经由直线态中转（优先使用离线校验过的序列）
+function planTransition(n, from, to, targetPath) {
+  if (sameSteps(from, to)) return [];
+  const t0 = performance.now();
+  let p = C.plan(n, from, to, { budget: n <= 24 ? 900 : 500, viaZero: false });
+  if (p) return p;
+  const z = zeros(n);
+  const sp = storedPathFor(n, from);
+  const unwind = isZero(from) ? [] : (sp ? C.reversePath(sp) : C.plan(n, from, z, { budget: 900, viaZero: false }));
+  const wind = isZero(to) ? [] : (targetPath || storedPathFor(n, to) || C.plan(n, z, to, { budget: 900, viaZero: false }));
+  if (performance.now() - t0 > 50) console.debug('[plan] ms', Math.round(performance.now() - t0));
+  if (unwind && wind) return unwind.concat(wind);
+  return null;
+}
+async function startTransition(n, target, opts = {}) {
+  if (S.busy) return;
+  await stopForManual();
+  if (n !== S.n) {
+    setStateInstant(n, zeros(n));
+    commit(`切换为 ${n} 节`);
+    fitView(false);
+  }
+  const from = S.steps.slice();
+  if (sameSteps(from, target)) { toast(opts.sameMsg || '已经是这个造型了'); return; }
+  // opts.view：undefined 表示保持当前朝向；null 表示回到默认朝向
+  const refit = opts.view !== undefined && JSON.stringify(parseView(opts.view)) !== JSON.stringify(S.view);
+  if (opts.view !== undefined) await setView(opts.view);
+  const path = planTransition(n, from, target, opts.path);
+  if (!path) {
+    if (C.isValid(n, target)) {
+      setStateInstant(n, target);
+      S.presetId = opts.presetId || null;
+      commit(opts.label);
+      fitView(refit);
+      toast('未找到逐步无碰撞的过渡路径，已直接重建目标姿态（目标本身合法）');
+    } else toast('目标姿态存在穿模，无法重建', 'warn');
+    return;
+  }
+  S.pb = { path, i: 0, start: from, target: target.slice(), label: opts.label || '变形', paused: false, running: false, presetId: opts.presetId || null, refit };
+  S.lastPlay = { n, start: from, target: target.slice(), path, label: S.pb.label, presetId: S.pb.presetId };
+  if (opts.fit) fitView(false);
+  updatePlaybackUI();
+  runPlayback();
+}
+async function runPlayback() {
+  const pb = S.pb;
+  if (!pb || pb.running) return;
+  pb.running = true; pb.paused = false;
+  updatePlaybackUI();
+  while (S.pb === pb && !pb.paused && pb.i < pb.path.length) {
+    const m = pb.path[pb.i];
+    // 每一步执行前再次校验（最终态 + 扫掠），确保动画中不会穿模
+    const chk = C.checkMove(S.n, S.steps, m.joint, m.dir);
+    if (!chk.ok) { toast(`第 ${pb.i + 1} 步校验失败，已停止播放`, 'warn'); flashCollision(chk.pairs.flat()); pb.paused = true; break; }
+    S.selSilent = m.joint;
+    await animateJoint(m.joint, m.dir, (DUR90 * 0.82) / S.speed);
+    pb.i++;
+    updatePlaybackUI();
+  }
+  pb.running = false;
+  S.selSilent = -1;
+  if (S.pb === pb && pb.i >= pb.path.length) {
+    S.pb = null;
+    S.presetId = pb.presetId;
+    commit(pb.label);
+    fitView(!!pb.refit);   // 换了摆放朝向的（如经典造型）转到它的推荐视角，否则保留用户当前视角
+    toast(`已完成：${pb.label}（${pb.path.length} 步）`, 'ok');
+  }
+  updatePlaybackUI();
+}
+function pausePlayback() { if (S.pb && S.pb.running) { S.pb.paused = true; updatePlaybackUI(); } }
+async function waitIdle() { while (S.busy) await new Promise(r => setTimeout(r, 16)); }
+async function resetPlayback() {
+  const pb = S.pb;
+  if (!pb) return;
+  pb.paused = true;
+  await waitIdle();
+  S.pb = null;
+  updatePlaybackUI('正在复位…');
+  for (let k = pb.i - 1; k >= 0; k--) {
+    const m = pb.path[k];
+    await animateJoint(m.joint, -m.dir, 110);
+  }
+  S.presetId = null;
+  persistCurrent(); refreshAll(); recenter();
+  updatePlaybackUI();
+}
+// 手动操作前：若有暂停 / 进行中的播放，先停止并把当前姿态记入历史
+async function stopForManual() {
+  const pb = S.pb;
+  if (!pb) return;
+  pb.paused = true;
+  await waitIdle();
+  if (S.pb === pb) {
+    S.pb = null;
+    if (pb.i > 0) commit(pb.label + '（中断）');
+    updatePlaybackUI();
+  }
+}
+function togglePlay() {
+  if (S.pb) { if (S.pb.running) pausePlayback(); else runPlayback(); return; }
+  if (S.lastPlay && S.lastPlay.n === S.n) {
+    // 重播上一段变形：先瞬时回到起点
+    const lp = S.lastPlay;
+    setStateInstant(lp.n, lp.start);
+    S.pb = { path: lp.path, i: 0, start: lp.start, target: lp.target, label: lp.label, paused: false, running: false, presetId: lp.presetId };
+    runPlayback();
+  } else toast('先从左侧选择一个预设造型');
+}
+
+// ======================= 拾取与选中 =======================
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function pickAt(cx, cy) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  ndc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  scene.updateMatrixWorld();
+  const hit = raycaster.intersectObjects(meshes, false)[0];
+  if (!hit) return null;
+  const i = hit.object.userData.index;
+  const local = hit.point.clone().applyMatrix4(tmpM.copy(hit.object.matrixWorld).invert());
+  // 局部坐标中入面 y=0 连上一节（关节 i-1），出面 x=0 连下一节（关节 i）；取离点击点更近的那个
+  const cand = [];
+  if (i > 0) cand.push({ j: i - 1, d: local.y });
+  if (i < S.n - 1) cand.push({ j: i, d: local.x });
+  cand.sort((a, b) => a.d - b.d);
+  return { wedge: i, joint: cand[0].j };
+}
+function select(j, announce = true) {
+  S.sel = j;
+  if (j >= 0 && curW[j]) { setMat(indicator, curW[j]); indicator.visible = true; } else indicator.visible = false;
+  updateHighlights();
+  refreshJointPanel();
+  refreshAngleGrid();
+  if (announce && j >= 0) $('angGrid').children[j]?.scrollIntoView({ block: 'nearest' });
+}
+const flashes = new Map(); // wedge index -> until
+function flashCollision(list) {
+  const until = performance.now() + 1100;
+  for (const i of list) flashes.set(i, until);
+}
+function updateHighlights(now = performance.now()) {
+  const j = S.sel;
+  for (let i = 0; i < meshes.length; i++) {
+    const mat = meshes[i].material;
+    let col = 0x000000, k = 0;
+    if (j >= 0 && i > j) { col = 0x2a62e8; k = 0.07; }
+    if (j >= 0 && (i === j || i === j + 1)) { col = 0xffa04d; k = 0.12; }
+    if (i === S.hover) { col = i > j && j >= 0 ? 0x4b7cf0 : 0xffffff; k += 0.08; }
+    const f = flashes.get(i);
+    if (f) {
+      if (f < now) flashes.delete(i);
+      else { col = 0xff2020; k = 0.55 * (0.55 + 0.45 * Math.sin(now / 70)); }
+    }
+    mat.emissive.setHex(col);
+    mat.emissiveIntensity = k;
+  }
+}
+
+// 点击（区分拖拽）
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+  const dt = performance.now() - down.t;
+  if (down.b === 0 && moved < 6 && dt < 600) {
+    const p = pickAt(e.clientX, e.clientY);
+    if (p) select(p.joint); else if (S.sel >= 0) select(-1);
+  }
+  down = null;
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || e.buttons) return;
+  const p = pickAt(e.clientX, e.clientY);
+  const h = p ? p.wedge : -1;
+  if (h !== S.hover) { S.hover = h; renderer.domElement.style.cursor = h >= 0 ? 'pointer' : 'grab'; }
+});
+renderer.domElement.addEventListener('pointerleave', () => { S.hover = -1; });
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+// ======================= UI =======================
+function toast(msg, type = '') {
+  const box = $('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, type === 'warn' ? 3200 : 2400);
+}
+function shakeTag() {
+  const t = $('jointTag');
+  t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake');
+  setTimeout(() => t.classList.remove('shake'), 450);
+}
+
+function buildSpecSeg() {
+  const seg = $('specSeg');
+  seg.innerHTML = '';
+  for (const n of C.SPECS) {
+    const b = document.createElement('button');
+    b.innerHTML = `<b>${n}</b><span>节</span>`;
+    b.dataset.n = n;
+    b.title = `${n} 节魔尺（${n - 1} 个关节）`;
+    b.onclick = () => changeSpec(n);
+    seg.appendChild(b);
+  }
+}
+async function changeSpec(n) {
+  if (n === S.n || S.busy) return;
+  await stopForManual();
+  setStateInstant(n, zeros(n));
+  S.sel = -1; S.presetId = null;
+  setView(null, false);
+  commit(`切换为 ${n} 节`);
+  recenter(false);
+  fitView(true);
+  toast(`已切换为 ${n} 节（${n - 1} 个关节）`);
+}
+
+function buildSchemeRow() {
+  const row = $('schemeRow');
+  row.innerHTML = '';
+  for (const s of SCHEMES) {
+    const b = document.createElement('button');
+    b.className = 'scheme';
+    b.dataset.id = s.id;
+    b.innerHTML = `<span class="sw">${s.swatch.map(c => `<span style="background:${c}"></span>`).join('')}</span>${s.name}`;
+    b.onclick = () => { S.scheme = s.id; applyScheme(); persistCurrent(); refreshSchemes(); renderThumbnails(); };
+    row.appendChild(b);
+  }
+}
+function refreshSchemes() { for (const b of $('schemeRow').children) b.classList.toggle('active', b.dataset.id === S.scheme); }
+
+// ---- 预设 ----
+const PRESETS = PRESET_META.filter(m => PRESET_DATA[m.id] && Object.keys(PRESET_DATA[m.id]).length);
+function presetSpecs(p) { return C.SPECS.filter(n => PRESET_DATA[p.id][n] && C.isValid(n, PRESET_DATA[p.id][n].steps)); }
+function buildPresetGrid() {
+  const grid = $('presetGrid');
+  grid.innerHTML = '';
+  for (const p of PRESETS) {
+    const b = document.createElement('button');
+    b.className = 'preset';
+    b.dataset.id = p.id;
+    b.innerHTML = `<img class="thumb" alt="${p.name} 缩略图"><span class="flag"></span>
+      <div class="meta"><div class="name">${p.name}</div><div class="en">${p.en}</div><div class="specs"></div></div>`;
+    b.onclick = () => applyPreset(p);
+    grid.appendChild(b);
+  }
+  const empty = document.createElement('div');
+  empty.className = 'empty'; empty.id = 'presetEmpty'; empty.hidden = true;
+  grid.appendChild(empty);
+  $('presetCount').textContent = PRESETS.length + ' 种';
+}
+// 分类筛选（只是浏览偏好，存在本机）
+const PRESET_CATS = [{ id: 'all', name: '全部' }, { id: 'geo', name: '几何' }, { id: 'animal', name: '动物' }, { id: 'object', name: '物品' }];
+const STORE_FILTER = 'twist-atelier:v1:preset-filter';
+const pFilter = Object.assign({ cat: 'all', only: false }, store.get(STORE_FILTER, {}));
+if (!PRESET_CATS.some(c => c.id === pFilter.cat)) pFilter.cat = 'all';
+function buildPresetFilter() {
+  const box = $('presetFilter');
+  box.innerHTML = '';
+  for (const c of PRESET_CATS) {
+    const b = document.createElement('button');
+    b.dataset.cat = c.id;
+    b.onclick = () => { pFilter.cat = c.id; store.set(STORE_FILTER, pFilter); refreshPresetGrid(); };
+    box.appendChild(b);
+  }
+  const only = document.createElement('button');
+  only.className = 'only';
+  only.title = '只显示当前规格下可实现的造型';
+  only.onclick = () => { pFilter.only = !pFilter.only; store.set(STORE_FILTER, pFilter); refreshPresetGrid(); };
+  box.appendChild(only);
+}
+function refreshPresetFilter() {
+  const fits = p => !pFilter.only || presetSpecs(p).includes(S.n);
+  for (const b of $('presetFilter').children) {
+    if (b.classList.contains('only')) {
+      b.classList.toggle('active', pFilter.only);
+      b.innerHTML = `仅 ${S.n} 节 <i>${PRESETS.filter(p => presetSpecs(p).includes(S.n)).length}</i>`;
+      continue;
+    }
+    const c = PRESET_CATS.find(x => x.id === b.dataset.cat);
+    b.classList.toggle('active', pFilter.cat === c.id);
+    b.innerHTML = `${c.name} <i>${PRESETS.filter(p => (c.id === 'all' || p.cat === c.id) && fits(p)).length}</i>`;
+  }
+}
+function refreshPresetGrid() {
+  refreshPresetFilter();
+  let shown = 0;
+  for (const b of $('presetGrid').children) {
+    if (b.id === 'presetEmpty') continue;
+    const p = PRESETS.find(x => x.id === b.dataset.id);
+    const specs = presetSpecs(p);
+    const ok = specs.includes(S.n);
+    b.hidden = !((pFilter.cat === 'all' || p.cat === pFilter.cat) && (!pFilter.only || ok));
+    if (!b.hidden) shown++;
+    b.classList.toggle('unavailable', !ok);
+    b.classList.toggle('current', S.presetId === p.id && !S.pb);
+    const flag = b.querySelector('.flag');
+    flag.textContent = ok ? '可实现' : `需 ${specs.join('/')} 节`;
+    flag.classList.toggle('ok', ok);
+    b.querySelector('.specs').innerHTML = C.SPECS.map(n => specs.includes(n) ? `<i class="${n === S.n ? 'cur' : 'ok'}">${n}</i>` : '').join('');
+    const d = PRESET_DATA[p.id][ok ? S.n : specs[0]];
+    b.title = `${p.name} · ${p.desc}\n规格：${specs.join(' / ')} 节${d && d.path ? `\n折叠序列：${d.path.length} 步（已逐步校验）` : ''}${p.src ? `\n来源：Thomas Wolter 魔尺图库 · ${p.src}` : ''}\n角度：[${d.steps.map(degOf).join(', ')}]`;
+  }
+  const empty = $('presetEmpty');
+  empty.hidden = shown > 0;
+  empty.textContent = `${S.n} 节下这一类还没有可实现的造型，可关闭「仅 ${S.n} 节」查看全部。`;
+}
+async function applyPreset(p) {
+  const specs = presetSpecs(p);
+  if (!specs.length) return;
+  let n = S.n;
+  if (!specs.includes(n)) { n = specs.reduce((a, b) => Math.abs(b - S.n) < Math.abs(a - S.n) ? b : a); toast(`「${p.name}」需要 ${specs.join('/')} 节，已切换为 ${n} 节`); }
+  const d = PRESET_DATA[p.id][n];
+  await startTransition(n, d.steps, { label: `预设 · ${p.name}`, presetId: p.id, path: d.path, sameMsg: `已经是「${p.name}」了`, fit: n === S.n, view: p.view || null });
+}
+
+// ---- 缩略图：用同一套运动学与几何实时渲染（非图片素材） ----
+let thumbR = null, thumbScene = null, thumbCam = null, thumbFrame = null, thumbMats = [];
+function ensureThumbRenderer() {
+  if (thumbR) return;
+  thumbR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  thumbR.setPixelRatio(1);
+  thumbR.setSize(320, 240, false);
+  thumbR.outputColorSpace = THREE.SRGBColorSpace;
+  thumbR.toneMapping = THREE.ACESFilmicToneMapping;
+  thumbScene = new THREE.Scene();
+  const pm = new THREE.PMREMGenerator(thumbR);
+  thumbScene.environment = pm.fromScene(new RoomEnvironment(thumbR), 0.04).texture;
+  thumbScene.add(new THREE.HemisphereLight(0xfff8ee, 0xcbbfac, 0.8));
+  const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(5, 10, 7); thumbScene.add(d);
+  thumbCam = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 500);
+  thumbFrame = new THREE.Group(); thumbFrame.rotation.z = Math.PI / 4;
+  thumbScene.add(thumbFrame);
+}
+function renderThumb(n, steps, view) {
+  ensureThumbRenderer();
+  while (thumbFrame.children.length) thumbFrame.remove(thumbFrame.children[0]);
+  thumbMats.forEach(m => m.dispose()); thumbMats = [];
+  const sch = schemeById(S.scheme);
+  const W = C.fk(n, steps);
+  for (let i = 0; i < n; i++) {
+    const mat = makeMaterial(sch.color(i, n)); thumbMats.push(mat);
+    const m = new THREE.Mesh(wedgeGeo, mat); m.matrixAutoUpdate = false; setMat(m, W[i]);
+    thumbFrame.add(m);
+  }
+  thumbFrame.quaternion.copy(viewQuat(view));
+  thumbFrame.updateMatrix();
+  const box = new THREE.Box3(), v = new THREE.Vector3(), mm = new THREE.Matrix4();
+  for (const w of W) { mm.set(w.R[0], w.R[1], w.R[2], w.t[0], w.R[3], w.R[4], w.R[5], w.t[1], w.R[6], w.R[7], w.R[8], w.t[2], 0, 0, 0, 1).premultiply(thumbFrame.matrix); for (const p of LOCAL_VERTS) box.expandByPoint(v.copy(p).applyMatrix4(mm)); }
+  const sph = box.getBoundingSphere(new THREE.Sphere());
+  const dir = view ? viewDir(view) : new THREE.Vector3(0.55, 0.6, 1).normalize();
+  const dist = sph.radius / Math.sin(THREE.MathUtils.degToRad(15)) * 0.98;
+  thumbCam.position.copy(sph.center).addScaledVector(dir, dist);
+  thumbCam.lookAt(sph.center);
+  thumbR.render(thumbScene, thumbCam);
+  return thumbR.domElement.toDataURL('image/png');
+}
+let thumbJob = 0;
+function renderThumbnails() {
+  const job = ++thumbJob;
+  const cards = [...$('presetGrid').querySelectorAll('.preset')];
+  let k = 0;
+  const next = () => {
+    if (job !== thumbJob || k >= cards.length) return;
+    const b = cards[k++];
+    const p = PRESETS.find(x => x.id === b.dataset.id);
+    const specs = presetSpecs(p);
+    const n = specs.includes(S.n) ? S.n : specs[0];
+    b.querySelector('img').src = renderThumb(n, PRESET_DATA[p.id][n].steps, parseView(p.view));
+    setTimeout(next, 16);
+  };
+  next();
+}
+
+// ---- 我的造型 ----
+function loadSaved() { const l = store.get(STORE_SAVED, []); return Array.isArray(l) ? l : []; }
+function refreshSaved() {
+  const list = loadSaved();
+  const box = $('savedList');
+  $('savedCount').textContent = list.length ? list.length + ' 个' : '';
+  if (!list.length) { box.innerHTML = '<div class="empty">还没有保存的造型。变形后点击右上角「保存造型」。</div>'; return; }
+  box.innerHTML = '';
+  for (const it of list.slice().reverse()) {
+    const row = document.createElement('div');
+    row.className = 'saved';
+    const date = new Date(it.createdAt);
+    row.innerHTML = `<div class="info"><div class="nm"></div><div class="sub">${it.segments} 节 · ${isNaN(date) ? '' : date.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</div></div>
+      <button class="btn sm" data-act="load">载入</button>
+      <button class="btn sm icon ghost" data-act="export" title="导出 JSON"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
+      <button class="btn sm icon ghost" data-act="del" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>`;
+    row.querySelector('.nm').textContent = it.name;
+    row.querySelector('[data-act=load]').onclick = () => loadShape(it);
+    row.querySelector('[data-act=export]').onclick = () => downloadJSON(it.name, it.segments, it.angles.map(C.degToStep), it.scheme, it.view);
+    row.querySelector('[data-act=del]').onclick = () => {
+      if (!confirm(`删除「${it.name}」？此操作只影响本机浏览器中的记录。`)) return;
+      store.set(STORE_SAVED, loadSaved().filter(x => x.id !== it.id));
+      refreshSaved();
+    };
+    box.appendChild(row);
+  }
+}
+async function loadShape(it) {
+  const r = C.parseAngles({ segments: it.segments, angles: it.angles });
+  if (r.error) { toast('载入失败：' + r.error, 'warn'); return; }
+  if (it.scheme && SCHEMES.some(s => s.id === it.scheme) && it.scheme !== S.scheme) { S.scheme = it.scheme; applyScheme(); refreshSchemes(); renderThumbnails(); }
+  await startTransition(r.n, r.steps, { label: `载入 · ${it.name}`, sameMsg: `当前已是「${it.name}」`, view: 'view' in it ? it.view : undefined });
+}
+function openSave() {
+  if (S.busy || (S.pb && S.pb.running)) { toast('动画进行中，结束或暂停后再保存'); return; }
+  const preset = S.presetId && PRESET_META.find(p => p.id === S.presetId);
+  $('saveName').value = (preset ? preset.name + ' · ' : '我的造型 · ') + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  $('dlgSave').showModal();
+  setTimeout(() => $('saveName').select(), 30);
+}
+$('formSave').addEventListener('submit', e => {
+  const v = e.submitter && e.submitter.value;
+  if (v !== 'ok') return;
+  const name = $('saveName').value.trim() || '未命名造型';
+  const list = loadSaved();
+  list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, segments: S.n, angles: S.steps.map(degOf), scheme: S.scheme, view: S.view, createdAt: new Date().toISOString() });
+  if (store.set(STORE_SAVED, list)) { toast(`已保存「${name}」`, 'ok'); refreshSaved(); }
+  else toast('保存失败：浏览器禁止了本地存储', 'warn');
+});
+
+// ---- 导入导出 ----
+function exportObject(name, n, steps, scheme, view) {
+  const o = { format: 'twist-atelier/snake', version: 1, name, segments: n, unit: 'deg', angles: steps.map(degOf), scheme, closed: C.isClosed(n, steps), createdAt: new Date().toISOString() };
+  if (parseView(view)) o.view = parseView(view);   // 可选：摆放朝向
+  return o;
+}
+function downloadJSON(name, n, steps, scheme, view) {
+  const blob = new Blob([JSON.stringify(exportObject(name, n, steps, scheme, view), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `twist-atelier-${n}-${(name || 'shape').replace(/[\\/:*?"<>|\s]+/g, '_')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('btnExport').onclick = () => {
+  const preset = S.presetId && PRESET_META.find(p => p.id === S.presetId);
+  downloadJSON(preset ? preset.name : '当前造型', S.n, S.steps, S.scheme, S.view);
+  toast('已导出 JSON');
+};
+$('btnImport').onclick = () => { $('fileInput').value = ''; $('fileInput').click(); };
+$('fileInput').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (f.size > 512 * 1024) { toast('文件过大，不像魔尺状态文件', 'warn'); return; }
+  let obj;
+  try { obj = JSON.parse(await f.text()); } catch { toast('导入失败：不是合法的 JSON 文件', 'warn'); return; }
+  if (obj && !Array.isArray(obj) && obj.format && obj.format !== 'twist-atelier/snake') { toast('导入失败：未知的文件格式 ' + obj.format, 'warn'); return; }
+  if (obj && obj.unit && obj.unit !== 'deg') { toast('导入失败：角度单位必须为 deg', 'warn'); return; }
+  const r = C.parseAngles(obj);
+  if (r.error) { toast('导入失败：' + r.error, 'warn'); if (r.pairs) flashCollision(r.pairs.flat()); return; }
+  if (obj.scheme && SCHEMES.some(s => s.id === obj.scheme)) { S.scheme = obj.scheme; applyScheme(); refreshSchemes(); renderThumbnails(); }
+  toast(`导入成功：${r.name || f.name}（${r.n} 节）`, 'ok');
+  await startTransition(r.n, r.steps, { label: `导入 · ${r.name || f.name}`, sameMsg: '导入的造型与当前一致', view: obj && obj.view !== undefined ? parseView(obj.view) : undefined });
+});
+
+// ---- 角度数组 ----
+function arrayText() { return '[' + S.steps.map(degOf).join(', ') + ']'; }
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); return ok;
+  }
+}
+function note(msg, cls = '') { const n = $('arrNote'); n.textContent = msg; n.className = 'note ' + cls; }
+$('arrCopy').onclick = async () => { const ok = await copyText(arrayText()); note(ok ? `已复制 ${S.n - 1} 个关节角` : '复制失败，请手动选中文本复制', ok ? 'ok' : 'err'); };
+$('arrPaste').onclick = async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (!t.trim()) { note('剪贴板为空', 'err'); return; }
+    $('arrText').value = t.trim(); arrDirty = true;
+    note('已粘贴，点击「重建」应用', 'ok');
+  } catch { note('浏览器未允许读取剪贴板：请直接粘贴到上方文本框，再点「重建」', 'err'); $('arrText').focus(); }
+};
+let arrDirty = false;
+$('arrText').addEventListener('input', () => { arrDirty = true; });
+$('arrText').addEventListener('blur', () => { if (!$('arrText').value.trim()) { arrDirty = false; refreshArray(); } });
+$('arrBuild').onclick = async () => {
+  const txt = $('arrText').value;
+  let r = C.parseAngles(txt, S.n);
+  // 数组长度对不上当前规格时，按长度推断规格
+  if (r.error && !/^\s*\{/.test(txt)) { const alt = C.parseAngles(txt); if (!alt.error) r = alt; }
+  if (r.error) { note(r.error, 'err'); if (r.pairs) flashCollision(r.pairs.flat()); return; }
+  arrDirty = false;
+  note(`校验通过：${r.n} 节，${r.n - 1} 个关节`, 'ok');
+  await startTransition(r.n, r.steps, { label: '角度数组重建', sameMsg: '数组与当前状态一致' });
+};
+
+// ---- 关节面板 ----
+function buildJointPanel() {
+  const row = $('jSetRow');
+  [0, 1, 2, 3].forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'btn sm'; b.dataset.k = k; b.textContent = fmtDeg(degOf(k)).replace('+0°', '0°');
+    b.onclick = () => { if (S.sel >= 0) setJointAngle(S.sel, k); };
+    row.appendChild(b);
+  });
+  $('jNeg').onclick = () => rotateSelected(-1);
+  $('jPos').onclick = () => rotateSelected(1);
+  $('j180').onclick = () => rotateSelected(2);
+  $('dockNeg').onclick = () => rotateSelected(-1);
+  $('dockPos').onclick = () => rotateSelected(1);
+  $('dock180').onclick = () => rotateSelected(2);
+  $('btnPrevJ').onclick = () => cycleJoint(-1);
+  $('btnNextJ').onclick = () => cycleJoint(1);
+}
+function cycleJoint(d) {
+  const m = S.n - 1;
+  select(S.sel < 0 ? (d > 0 ? 0 : m - 1) : (S.sel + d + m) % m);
+}
+const fmtVec = v => v.map(x => { const r = Math.round(x * 100) / 100; return (Object.is(r, -0) ? 0 : r); }).join(', ');
+function refreshJointPanel() {
+  const j = S.sel, has = j >= 0;
+  const badge = $('jBadge');
+  badge.classList.toggle('none', !has);
+  badge.querySelector('b').textContent = has ? pad2(j + 1) : '—';
+  for (const id of ['jNeg', 'jPos', 'j180', 'dockNeg', 'dockPos', 'dock180']) $(id).disabled = !has;
+  for (const b of $('jSetRow').querySelectorAll('button')) { b.disabled = !has; b.classList.toggle('cur', has && +b.dataset.k === S.steps[j]); }
+  $('jselText').textContent = has ? JN(j) : '—';
+  if (!has) {
+    $('jAngle').textContent = '—';
+    $('jSub').textContent = '点击魔尺上的接缝，或在下方角度表中选择';
+    for (const id of ['kvPair', 'kvMove', 'kvAxis', 'kvPos']) $(id).textContent = '—';
+    $('jointTag').style.display = 'none';
+    return;
+  }
+  const deg = degOf(S.steps[j]);
+  $('jAngle').innerHTML = `${fmtDeg(deg).replace('+0°', '0°')}<small>${S.steps[j]} × 90°</small>`;
+  $('jSub').textContent = `第 ${j + 1} 节 ↔ 第 ${j + 2} 节的连接面`;
+  $('kvPair').textContent = `${j + 1} ↔ ${j + 2}`;
+  const movers = S.n - j - 1;
+  $('kvMove').textContent = `第 ${j + 2}–${S.n} 节（${movers} 节）`;
+  const W = C.fk(S.n, S.steps)[j];
+  frame.updateMatrix();
+  const ax = new THREE.Vector3(...C.applyDir(W, [1, 0, 0])).applyQuaternion(frame.quaternion);
+  const ctr = new THREE.Vector3(...C.apply(W, [0, 0.5, 0.5])).applyMatrix4(frame.matrix);
+  $('kvAxis').textContent = `(${fmtVec([ax.x, ax.y, ax.z])})`;
+  $('kvPos').textContent = `(${fmtVec([ctr.x, ctr.y, ctr.z])})`;
+}
+function buildAngleGrid() {
+  const g = $('angGrid');
+  g.innerHTML = '';
+  for (let j = 0; j < S.n - 1; j++) {
+    const b = document.createElement('button');
+    b.className = 'ang';
+    b.innerHTML = `<span class="ix">${pad2(j + 1)}</span><span class="v"></span>`;
+    b.onclick = () => select(j === S.sel ? -1 : j, false);
+    g.appendChild(b);
+  }
+}
+let gridN = 0, prevSteps = [];
+function refreshAngleGrid(changed = -1) {
+  if (gridN !== S.n) { buildAngleGrid(); gridN = S.n; prevSteps = []; }
+  const g = $('angGrid').children;
+  let nz = 0;
+  for (let j = 0; j < S.n - 1; j++) {
+    const k = S.steps[j];
+    if (k) nz++;
+    const b = g[j];
+    b.className = 'ang' + (k ? ' a' + k : '') + (j === S.sel ? ' sel' : '');
+    b.querySelector('.v').textContent = degOf(k);
+    b.title = `${JN(j)}：${fmtDeg(degOf(k))}（第 ${j + 1}↔${j + 2} 节）`;
+    if (j === changed && prevSteps.length && prevSteps[j] !== k) { void b.offsetWidth; b.classList.add('flash'); }
+  }
+  prevSteps = S.steps.slice();
+  $('angSummary').textContent = `${nz} / ${S.n - 1} 已转动`;
+}
+function refreshArray() { if (!arrDirty || document.activeElement !== $('arrText')) { $('arrText').value = arrayText(); arrDirty = false; } }
+
+function refreshHeader() {
+  $('chipSpec').lastElementChild.textContent = `${S.n} 节 · ${S.n - 1} 关节`;
+  const valid = C.isValid(S.n, S.steps);
+  const cv = $('chipValid');
+  cv.className = 'chip ' + (valid ? 'ok' : 'orange');
+  cv.lastElementChild.textContent = valid ? '姿态合法' : '存在穿模';
+  $('chipClosed').hidden = !C.isClosed(S.n, S.steps);
+  for (const b of $('specSeg').children) b.classList.toggle('active', +b.dataset.n === S.n);
+  $('btnUndo').disabled = S.hi <= 0;
+  $('btnRedo').disabled = S.hi >= S.hist.length - 1;
+  const cells = C.fk(S.n, S.steps).map(w => C.cellOf(w).c);
+  const dims = [0, 1, 2].map(a => (Math.max(...cells.map(c => c[a])) - Math.min(...cells.map(c => c[a]))) / 2 + 1);
+  $('hudSize').textContent = `占用 ${dims.join(' × ')} 格 · ${new Set(cells.map(c => c.join())).size} 个单元`;
+}
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+function updatePlaybackUI(msg) {
+  const pb = S.pb;
+  const play = $('pbPlay');
+  const running = pb && pb.running && !pb.paused;
+  play.innerHTML = running ? ICON_PAUSE : ICON_PLAY;
+  play.title = running ? '暂停（P）' : pb ? '恢复（P）' : '重播上一段变形（P）';
+  play.classList.toggle('on', !!running);
+  play.disabled = !pb && !(S.lastPlay && S.lastPlay.n === S.n);
+  $('pbReset').disabled = !pb;
+  const total = pb ? pb.path.length : 0;
+  $('pbFill').style.width = pb && total ? (pb.i / total * 100) + '%' : '0%';
+  $('pbText').textContent = msg || (pb ? `${pb.label.replace(/^预设 · /, '')} ${pb.i}/${total}${running ? '' : ' · 已暂停'}` : (S.lastPlay && S.lastPlay.n === S.n ? `可重播：${S.lastPlay.label.replace(/^预设 · /, '')}` : '无进行中的动画'));
+}
+function refreshAll() {
+  refreshHeader();
+  refreshAngleGrid();
+  refreshArray();
+  refreshJointPanel();
+  refreshPresetGrid();
+  updatePlaybackUI();
+}
+function onStepsChanged(j) {
+  refreshAngleGrid(j);
+  refreshArray();
+  if (S.sel === j) refreshJointPanel();
+  if (!S.pb) return;
+}
+
+// ---- 顶栏 / 底栏按钮 ----
+$('btnSave').onclick = openSave;
+$('btnHelp').onclick = () => $('dlgHelp').showModal();
+$('helpClose').onclick = () => $('dlgHelp').close();
+$('btnUndo').onclick = undo;
+$('btnRedo').onclick = redo;
+$('btnReset').onclick = () => startTransition(S.n, zeros(S.n), { label: '恢复初始直线', sameMsg: '已经是初始直线状态', view: null });
+$('btnView').onclick = () => fitView(true);
+$('btnAutoCenter').onclick = () => {
+  S.autoCenter = !S.autoCenter;
+  $('btnAutoCenter').classList.toggle('on', S.autoCenter);
+  persistCurrent();
+  if (S.autoCenter) recenter();
+  toast(S.autoCenter ? '自动居中：开' : '自动居中：关');
+};
+$('pbPlay').onclick = togglePlay;
+$('pbReset').onclick = resetPlayback;
+$('pbSpeed').onchange = e => { S.speed = +e.target.value; };
+
+window.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.querySelector('dialog[open]')) return;
+  const mod = e.metaKey || e.ctrlKey;
+  const k = e.key.toLowerCase();
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+  if (mod || e.altKey) return;
+  switch (k) {
+    case 'arrowleft': e.preventDefault(); cycleJoint(-1); break;
+    case 'arrowright': e.preventDefault(); cycleJoint(1); break;
+    case 'arrowup': case 'e': e.preventDefault(); rotateSelected(1); break;
+    case 'arrowdown': case 'q': e.preventDefault(); rotateSelected(-1); break;
+    case 'w': rotateSelected(2); break;
+    case 'escape': select(-1); break;
+    case 'p': togglePlay(); break;
+    case 'v': fitView(true); break;
+    case 'f': recenter(); fitView(false); break;
+  }
+});
+
+// ======================= 主循环 =======================
+const tagEl = $('jointTag');
+const vTmp = new THREE.Vector3();
+function resize() {
+  const r = stage.getBoundingClientRect();
+  const w = Math.max(1, r.width), h = Math.max(1, r.height);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+function updateTag() {
+  const j = S.sel >= 0 ? S.sel : -1;
+  if (j < 0 || !curW[j]) { tagEl.style.display = 'none'; return; }
+  frame.updateMatrixWorld();
+  vTmp.set(...C.apply(curW[j], [-0.5, 0.5, 0.5])).applyMatrix4(frame.matrixWorld).project(camera);
+  if (vTmp.z > 1) { tagEl.style.display = 'none'; return; }
+  const r = stage.getBoundingClientRect();
+  tagEl.style.display = 'block';
+  tagEl.style.left = ((vTmp.x + 1) / 2 * r.width) + 'px';
+  tagEl.style.top = ((1 - vTmp.y) / 2 * r.height - 24) + 'px';
+  const html = `${JN(j)}<span>${fmtDeg(degOf(S.steps[j])).replace('+0°', '0°')}</span>`;
+  if (tagEl.innerHTML !== html) tagEl.innerHTML = html;
+}
+function tick(now) {
+  frameUpdate(now);
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+function frameUpdate(now) {
+  stepAnim(now);
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i];
+    const t = Math.min(1, (now - tw.t0) / tw.dur);
+    tw.fn(ease(t));
+    if (t >= 1) { tweens.splice(i, 1); tw.res(); }
+  }
+  updateHighlights(now);
+  controls.update();
+  updateTag();
+}
+
+// ======================= 启动 =======================
+function boot() {
+  const saved = store.get(STORE_CUR, null);
+  let n = 24, steps = zeros(24);
+  if (saved) {
+    const r = C.parseAngles({ segments: saved.n, angles: saved.angles });
+    if (!r.error) { n = r.n; steps = r.steps; }
+    if (saved.scheme && SCHEMES.some(s => s.id === saved.scheme)) S.scheme = saved.scheme;
+    if (saved.autoCenter === false) { S.autoCenter = false; $('btnAutoCenter').classList.remove('on'); }
+    S.view = parseView(saved.view);
+    frame.quaternion.copy(viewQuat(S.view));
+  }
+  S.n = n; S.steps = steps.slice();
+  buildSpecSeg(); buildSchemeRow(); buildPresetFilter(); buildPresetGrid(); buildJointPanel();
+  buildSnake(n);
+  applyExact();
+  S.presetId = null;
+  for (const id in PRESET_DATA) { const d = PRESET_DATA[id][n]; if (d && sameSteps(d.steps, steps)) S.presetId = id; }
+  S.hist = [{ n, steps: steps.slice(), view: S.view, label: '初始' }]; S.hi = 0;
+  refreshSchemes();
+  refreshSaved();
+  refreshAll();
+  resize();
+  recenter(false);
+  fitView(true, false);
+  $('loading').remove();
+  requestAnimationFrame(tick);
+  setTimeout(renderThumbnails, 60);
+  // 便于自动化测试与调试
+  window.twist = { frame: now => { frameUpdate(now); renderer.render(scene, camera); }, setInstant: (n, st) => { setStateInstant(n, st); commit('调试'); fitView(true, false); }, S, C, rotateJoint, select, startTransition, undo, redo, changeSpec, applyPreset: id => applyPreset(PRESETS.find(p => p.id === id)), PRESETS, togglePlay, resetPlayback, pausePlayback, camera, controls, pickAt, meshes: () => meshes };
+}
+try { boot(); }
+catch (err) {
+  console.error(err);
+  const l = $('loading');
+  if (l) { l.classList.add('err'); $('loadingText').textContent = '初始化失败：' + err.message; }
+}
+</script>
+</body>
+</html>
